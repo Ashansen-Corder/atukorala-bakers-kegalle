@@ -1,0 +1,775 @@
+import React, { useState, useEffect } from 'react';
+import {
+  ShoppingCart,
+  Search,
+  MapPin,
+  Plus,
+  Minus,
+  RefreshCw,
+  ShoppingBag,
+  MessageCircle,
+  ChevronRight
+} from 'lucide-react';
+
+import KegalleExpressBikeAnimation from './components/KegalleExpressBikeAnimation';
+import AIChatbot from './components/AIChatbot';
+import LiveTrackingMap from './components/LiveTrackingMap';
+
+// ==========================================
+// PREDEFINED MENU ITEMS - FORMATTED FROM IMAGE FILENAMES
+// ==========================================
+const menuItemsData = [
+  { id: 1, name: "Rice And Curry", category: "Rice & Kottu", price: 750, image: "/images/rice-and-curry.jpg", desc: "Authentic Sri Lankan rice and curry served with spiced chicken, dhal, and fresh seasonal curries." },
+  { id: 2, name: "Pot Nasi Goreng", category: "Rice & Kottu", price: 850, image: "/images/pot_nasi_goreng.jpg", desc: "Classic wok-tossed spicy Indonesian fried rice served in traditional clay pot with chicken satay." },
+  { id: 3, name: "Rice And Curry 1", category: "Rice & Kottu", price: 700, image: "/images/rice_and_curry (1).jpg", desc: "Special fragrant village-style rice and curry with fresh country accompaniments." },
+  { id: 4, name: "Thai Noodles", category: "Rice & Kottu", price: 900, image: "/images/thai_noodles.jpg", desc: "Signature wok-tossed Thai noodles with seasoned chicken, peppers, and savory herbs." },
+  { id: 5, name: "Viyana Roll", category: "Short Eats", price: 120, image: "/images/viyana_roll.jpg", desc: "Freshly baked crispy golden pastry roll stuffed with spiced chicken filling." },
+  { id: 6, name: "Samosa", category: "Short Eats", price: 100, image: "/images/samosa.jpg", desc: "Crispy triangular flaky pastry stuffed with seasoned spicy potato and vegetable filling." },
+  { id: 7, name: "Sandwich & Frenchfry", category: "Short Eats", price: 450, image: "/images/sandwich&frenchfry.jpg", desc: "Toasted club sandwich served with golden crispy french fries." },
+  { id: 8, name: "Birthday Cake 1", category: "Cakes", price: 2200, image: "/images/birthday_cake1.jpg", desc: "Classic rich buttery celebration cake with vanilla frosting, baked fresh to perfection." },
+  { id: 9, name: "Birthday Cake 2", category: "Cakes", price: 2400, image: "/images/birthday_cake2.jpg", desc: "Moist chocolate fudge celebration cake decorated with creamy swirls." },
+  { id: 10, name: "Kola Keda", category: "Beverages", price: 200, image: "/images/kola_keda.jpg", desc: "Authentic traditional Sri Lankan herbal green soup elixir made with fresh leaves and coconut milk." },
+  { id: 11, name: "Bread", category: "Breads", price: 240, image: "/images/bread.jpg", desc: "Freshly baked daily loaf of soft crusty traditional wood-fired bakery bread." },
+  { id: 12, name: "Pol Roti", category: "Breads", price: 180, image: "/images/pol_roti.jpg", desc: "Traditional freshly grated coconut flatbread cooked on hot clay plate with lunu miris." },
+  { id: 13, name: "Fruit Juice", category: "Beverages", price: 250, image: "/images/fruit_juice.jpg", desc: "Chilled fresh tropical fruit juice blended from ripe Kegalle fruits." },
+  { id: 14, name: "Noodles", category: "Rice & Kottu", price: 650, image: "/images/noodles.jpg", desc: "Savory wok-tossed egg noodles tossed with shredded chicken and crispy garden veggies." },
+  { id: 15, name: "Pot Biriyani", category: "Rice & Kottu", price: 950, image: "/images/pot_biriyani.jpg", desc: "Slow-cooked fragrant clay pot basmati biriyani served with spiced chicken, boiled egg, and gravy." },
+  { id: 16, name: "Lamp Rice", category: "Rice & Kottu", price: 900, image: "/images/Lamp_rice.jpg", desc: "Dutch-Burgher recipe rice baked in fresh banana leaf with mixed meat curry and seeni sambol." },
+  { id: 17, name: "Thai Fried Rice", category: "Rice & Kottu", price: 800, image: "/images/thai_fried_rice.jpg", desc: "Aromatic Thai jasmine fried rice with tender chicken, vegetables, and spicy chili seasoning." },
+  { id: 18, name: "Srting Hoppers", category: "Rice & Kottu", price: 350, image: "/images/Srting_hoppers.jpg", desc: "Steamed tender rice flour noodles served with coconut kiri hodi and spicy pol sambol." },
+  { id: 19, name: "Thosai", category: "Rice & Kottu", price: 280, image: "/images/thosai.jpg", desc: "Crispy savory crepe made with fermented lentils and rice, served with coconut chutney." },
+  { id: 20, name: "Pasta", category: "Rice & Kottu", price: 720, image: "/images/pasta.jpg", desc: "Creamy baked Italian pasta tossed with chicken, savory cheese, and herbs." },
+  { id: 21, name: "Soup", category: "Rice & Kottu", price: 420, image: "/images/soup.jpg", desc: "Warm and nourishing chicken and vegetable clear broth with aromatic garden herbs." },
+  { id: 22, name: "Burger", category: "Short Eats", price: 600, image: "/images/Burger.jpg", desc: "Crispy golden fried chicken burger with fresh lettuce, sliced tomato, and house burger sauce." },
+  { id: 23, name: "Thai Salad", category: "Short Eats", price: 480, image: "/images/Thai_salad.jpg", desc: "Fresh vibrant Thai-style vegetable salad tossed with tangy lime and roasted peanuts." },
+  { id: 24, name: "Muffins", category: "Cakes", price: 220, image: "/images/muffins.jpg", desc: "Freshly baked soft bakery muffins loaded with decadent dark chocolate chips." },
+  { id: 25, name: "Brownies", category: "Cakes", price: 380, image: "/images/Brownies.jpg", desc: "Fudgy rich double chocolate brownies with crisp top and molten chocolate center." },
+  { id: 26, name: "Birthday Cake 3", category: "Cakes", price: 2500, image: "/images/birthday_cake3.jpg", desc: "Artisanal multi-layer party celebration cake topped with rich buttercream piping." },
+  { id: 27, name: "Birthday Cake 4", category: "Cakes", price: 2800, image: "/images/birthday_cake4.jpg", desc: "Special handcrafted celebration tiered gateau for parties and festivities." },
+  { id: 28, name: "Kurakkn Bread", category: "Breads", price: 280, image: "/images/kurakkn_bread.jpg", desc: "Nutritious finger-millet wholesome brown bread loaf baked fresh daily." },
+  { id: 29, name: "Fruit Salerd With Icecream", category: "Beverages", price: 380, image: "/images/fruit_salerd_with_icecream.jpg", desc: "Chilled fresh tropical fruit salad served with a scoop of rich creamy vanilla ice cream." },
+  { id: 30, name: "Rice And Curry Special", category: "Rice & Kottu", price: 800, image: "/images/rice_and_curry.jpg", desc: "Traditional clay-pot cooked fragrant white rice with chicken curry, pol sambol, and dhal." }
+];
+
+// Kegalle District Delivery Fees
+const deliveryFees = {
+  "Kegalle Town": 200,
+  "Mawanella": 350,
+  "Rambukkana": 300,
+  "Warakapola": 400,
+  "Kegalle Suburbs": 250
+};
+
+export default function App() {
+  const [loading, setLoading] = useState(true);
+  const [activeView, setActiveView] = useState('customer'); // 'customer' | 'admin' | 'tracking'
+  const [menuItems, setMenuItems] = useState(menuItemsData);
+  const [cart, setCart] = useState([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [selectedZone, setSelectedZone] = useState('Kegalle Town');
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Checkout form fields
+  const [custName, setCustName] = useState('');
+  const [custPhone, setCustPhone] = useState('');
+  const [custAddress, setCustAddress] = useState('');
+
+  // Live Orders & Tracking state
+  const [orders, setOrders] = useState([]);
+  const [activeTrackingOrderId, setActiveTrackingOrderId] = useState(null);
+  const [adminStatusFilter, setAdminStatusFilter] = useState('All');
+  const [adminSearch, setAdminSearch] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLoading(false), 700);
+    fetchOrders();
+    fetchMenu();
+    const poller = setInterval(fetchOrders, 10000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(poller);
+    };
+  }, []);
+
+  const fetchMenu = async () => {
+    try {
+      const res = await fetch('/api/menu');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          setMenuItems(data);
+        }
+      }
+    } catch (e) {
+      console.log('Using local predefined menu items');
+    }
+  };
+
+  const fetchOrders = async () => {
+    try {
+      const res = await fetch('/api/orders');
+      if (res.ok) {
+        const data = await res.json();
+        setOrders(data);
+        if (data.length > 0 && !activeTrackingOrderId) {
+          setActiveTrackingOrderId(data[0].id);
+        }
+      }
+    } catch (e) {
+      console.error('Failed to fetch orders from backend', e);
+    }
+  };
+
+  const addToCart = (item) => {
+    setCart(prev => {
+      const existing = prev.find(i => i.id === item.id);
+      if (existing) {
+        return prev.map(i => i.id === item.id ? { ...i, qty: i.qty + 1 } : i);
+      }
+      return [...prev, { ...item, qty: 1 }];
+    });
+    setIsCartOpen(true);
+  };
+
+  const updateQty = (id, delta) => {
+    setCart(prev => prev.map(i => {
+      if (i.id === id) {
+        const newQty = i.qty + delta;
+        return newQty > 0 ? { ...i, qty: newQty } : null;
+      }
+      return i;
+    }).filter(Boolean));
+  };
+
+  const removeFromCart = (id) => {
+    setCart(prev => prev.filter(i => i.id !== id));
+  };
+
+  const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+  const deliveryFee = cart.length > 0 ? (deliveryFees[selectedZone] || 200) : 0;
+  const totalAmount = subtotal + deliveryFee;
+
+  // Checkout Handler: Synchronizes with Node.js backend & WhatsApp
+  const handlePlaceOrder = async (isWhatsAppOnly = false) => {
+    if (cart.length === 0) return alert('Your cart is empty! Please add some items.');
+    if (!custName.trim() || !custPhone.trim() || !custAddress.trim()) {
+      return alert('Please enter your name, phone number, and address in Kegalle District.');
+    }
+
+    const orderPayload = {
+      name: custName,
+      phone: custPhone,
+      zone: selectedZone,
+      address: custAddress,
+      items: cart,
+      subtotal,
+      deliveryFee,
+      total: totalAmount
+    };
+
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderPayload)
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const createdOrder = data.order;
+
+        // Structured WhatsApp Order Format
+        let waMsg = `🥖 *NEW ATUKORALA BAKERS ORDER* 🍰\n`;
+        waMsg += `*Order ID:* ${createdOrder.id}\n\n`;
+        waMsg += `👤 *Name:* ${custName}\n`;
+        waMsg += `📞 *Phone:* ${custPhone}\n`;
+        waMsg += `📍 *Zone:* ${selectedZone}\n`;
+        waMsg += `🏠 *Address:* ${custAddress}\n\n`;
+        waMsg += `🛒 *Items:*\n`;
+        cart.forEach((i, idx) => {
+          waMsg += `${idx + 1}. ${i.name} x ${i.qty} - Rs. ${(i.price * i.qty).toLocaleString()}\n`;
+        });
+        waMsg += `\n📦 *Subtotal:* Rs. ${subtotal.toLocaleString()}\n`;
+        waMsg += `🛵 *Delivery:* Rs. ${deliveryFee.toLocaleString()}\n`;
+        waMsg += `💰 *Total:* Rs. ${totalAmount.toLocaleString()}`;
+
+        window.open(`https://wa.me/94771234567?text=${encodeURIComponent(waMsg)}`, '_blank');
+
+        setCart([]);
+        setIsCartOpen(false);
+        setCustName('');
+        setCustPhone('');
+        setCustAddress('');
+        fetchOrders();
+        setActiveTrackingOrderId(createdOrder.id);
+
+        alert(`Order ${createdOrder.id} placed successfully! Synced with Node.js backend & WhatsApp.`);
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Error placing order. Ensure Node.js server is running.');
+    }
+  };
+
+  const updateOrderStatus = async (id, status) => {
+    try {
+      const res = await fetch(`/api/orders/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) {
+        fetchOrders();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Filtered Menu
+  const filteredMenu = menuItems.filter(item => {
+    const matchesCat = activeCategory === 'all' || item.category === activeCategory;
+    const matchesSearch =
+      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.desc.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCat && matchesSearch;
+  });
+
+  // Filtered Admin Orders
+  const filteredAdminOrders = orders.filter(o => {
+    const matchesStatus = adminStatusFilter === 'All' || o.status === adminStatusFilter;
+    const matchesSearch =
+      o.id.toLowerCase().includes(adminSearch.toLowerCase()) ||
+      o.name.toLowerCase().includes(adminSearch.toLowerCase()) ||
+      o.phone.includes(adminSearch) ||
+      o.zone.toLowerCase().includes(adminSearch.toLowerCase());
+    return matchesStatus && matchesSearch;
+  });
+
+  // Preloader Screen with Official Logo
+  if (loading) {
+    return (
+      <div id="preloader" className="fixed inset-0 flex flex-col items-center justify-center bg-white z-50">
+        <div className="relative mb-4">
+          <div className="absolute -inset-3 rounded-full bg-orange-200/70 blur-lg animate-pulse"></div>
+          <img
+            src="/logo.jpg"
+            className="relative w-28 h-28 rounded-full object-cover border-2 border-[#F06225] shadow-lg"
+            alt="Atukorala Bakers Logo"
+          />
+        </div>
+        <h1 className="text-xl font-bold tracking-tight text-[#F06225]">ATUKORALA BAKERS</h1>
+        <p className="text-[11px] tracking-widest uppercase text-gray-500 mt-1">Bakery & Restaurant • est 1926</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50/50 text-gray-800 text-sm flex flex-col justify-between">
+      {/* 1. HEADER */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+          <div
+            className="flex items-center space-x-3 cursor-pointer"
+            onClick={() => setActiveView('customer')}
+          >
+            <img
+              src="/logo.jpg"
+              className="w-10 h-10 rounded-full object-cover border border-[#F06225] shadow-2xs"
+              alt="Atukorala Bakers Logo"
+            />
+            <div>
+              <span className="text-base font-bold text-gray-900 block leading-tight">Atukorala Bakers</span>
+              <span className="text-[11px] text-[#F06225] font-semibold">Kegalle District Delivery</span>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            {/* Zone Selector */}
+            <div className="hidden sm:flex items-center bg-orange-50/80 border border-orange-200 px-3 py-1.5 rounded-xl text-xs font-medium text-orange-900">
+              <MapPin className="w-3.5 h-3.5 text-[#F06225] mr-1.5" />
+              <select
+                value={selectedZone}
+                onChange={(e) => setSelectedZone(e.target.value)}
+                className="bg-transparent font-bold focus:outline-none cursor-pointer"
+              >
+                {Object.keys(deliveryFees).map(zone => (
+                  <option key={zone} value={zone}>{zone} (Rs. {deliveryFees[zone]})</option>
+                ))}
+              </select>
+            </div>
+
+            {/* View Tabs */}
+            <div className="bg-gray-100 p-1 rounded-xl flex space-x-1">
+              <button
+                onClick={() => setActiveView('customer')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeView === 'customer'
+                  ? 'bg-[#F06225] text-white shadow-xs'
+                  : 'text-gray-600 hover:text-gray-900'
+                  }`}
+              >
+                Customer
+              </button>
+              <button
+                onClick={() => setActiveView('admin')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeView === 'admin'
+                  ? 'bg-[#F06225] text-white shadow-xs'
+                  : 'text-gray-600 hover:text-gray-900'
+                  }`}
+              >
+                Admin Panel
+              </button>
+              <button
+                onClick={() => setActiveView('tracking')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeView === 'tracking'
+                  ? 'bg-[#F06225] text-white shadow-xs'
+                  : 'text-gray-600 hover:text-gray-900'
+                  }`}
+              >
+                Live Map
+              </button>
+            </div>
+
+            {/* Cart Button */}
+            {activeView === 'customer' && (
+              <button
+                onClick={() => setIsCartOpen(true)}
+                className="relative flex items-center bg-[#F06225] hover:bg-[#D64E12] text-white px-3.5 py-2 rounded-xl shadow-xs transition-all font-bold"
+              >
+                <ShoppingCart className="w-3.5 h-3.5 mr-1.5" />
+                <span className="text-xs">Cart</span>
+                {cart.length > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
+                    {cart.reduce((sum, i) => sum + i.qty, 0)}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* 2. CUSTOMER STOREFRONT VIEW */}
+      {activeView === 'customer' && (
+        <main className="flex-1">
+          {/* Hero Banner with Clean Light / White Warm Aesthetic */}
+          <section className="relative overflow-hidden bg-gradient-to-r from-orange-50/60 via-white to-amber-50/40 border-b border-orange-100/70 py-6 md:py-8 px-4 sm:px-6 lg:px-8 shadow-xs">
+            {/* Decorative blurred background ambient glow divs */}
+            <div className="absolute top-0 right-1/4 w-96 h-96 bg-orange-100/40 rounded-full blur-3xl pointer-events-none"></div>
+            <div className="absolute -bottom-10 left-10 w-72 h-72 bg-amber-100/30 rounded-full blur-2xl pointer-events-none"></div>
+
+            <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-5 relative z-10">
+              {/* Left: Clean Brand Headline & Subtitle */}
+              <div className="max-w-md xl:max-w-lg text-center lg:text-left shrink-0">
+                <span className="bg-orange-100/80 text-[#F06225] text-[10px] uppercase tracking-widest px-3 py-1 rounded-full font-bold mb-2.5 inline-block border border-orange-200/80 shadow-2xs">
+                  Trusted Since 1926
+                </span>
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight mb-2 leading-tight text-gray-900">
+                  Authentic Bakery Treats &amp; <span className="text-[#F06225]">Meals in Kegalle</span>
+                </h1>
+                <p className="text-gray-600 text-xs sm:text-sm leading-relaxed">
+                  Order fresh short eats, rice &amp; kottu, celebration cakes, and beverages straight from Atukorala Bakery &amp; Restaurant.
+                </p>
+              </div>
+
+              {/* Right: Compact Kegalle Express Delivery Motorcycle Badge */}
+              <div className="bg-white/95 backdrop-blur-md px-4 py-3 rounded-2xl border border-orange-200/80 text-center shadow-sm hover:shadow-md transition-shadow flex flex-col items-center shrink-0">
+                <div className="mb-0.5">
+                  <KegalleExpressBikeAnimation size={68} />
+                </div>
+                <h3 className="font-bold text-[11px] uppercase tracking-wider text-gray-900 mt-1">Kegalle Express</h3>
+                <p className="text-[10px] text-[#F06225] font-semibold">Daily: 6.00 AM - 9.00 PM</p>
+              </div>
+            </div>
+          </section>
+
+          {/* Menu Catalog & Category Filter */}
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-3 mb-6">
+              <div className="relative flex-1 w-full">
+                <Search className="absolute left-3.5 top-3 text-gray-400 w-4 h-4" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search rice, kottu, short eats, cakes..."
+                  className="w-full pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#F06225] text-xs shadow-2xs"
+                />
+              </div>
+
+              {/* Exact Original Categories */}
+              <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 w-full md:w-auto">
+                {['all', 'Rice & Kottu', 'Short Eats', 'Cakes', 'Breads', 'Beverages'].map(cat => (
+                  <button
+                    key={cat}
+                    onClick={() => setActiveCategory(cat)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${activeCategory === cat
+                      ? 'bg-[#F06225] text-white shadow-xs'
+                      : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+                      }`}
+                  >
+                    {cat === 'all' ? 'All Items' : cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Menu Items Grid - Uniform Fixed Aspect Ratio & Consistent Responsive Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {filteredMenu.map(item => (
+                <div
+                  key={item.id}
+                  className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group h-full"
+                >
+                  <div className="flex flex-col flex-1">
+                    {/* Consistent Uniform 4:3 Aspect Ratio Image Container */}
+                    <div className="relative w-full aspect-[4/3] overflow-hidden bg-gray-100 shrink-0">
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 block"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = '/logo.jpg';
+                        }}
+                      />
+                      <span className="absolute top-2.5 right-2.5 bg-white/95 backdrop-blur-xs text-[#F06225] border border-orange-200/60 text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-xs tracking-wide">
+                        {item.category}
+                      </span>
+                    </div>
+
+                    {/* Card Content with Fixed Line Heights for Perfect Row Alignment */}
+                    <div className="p-4 flex flex-col flex-1 justify-between">
+                      <div>
+                        <h3 className="font-bold text-gray-900 text-sm mb-1 leading-snug line-clamp-1" title={item.name}>
+                          {item.name}
+                        </h3>
+                        <p className="text-[11px] text-gray-500 line-clamp-2 leading-relaxed h-8">
+                          {item.desc}
+                        </p>
+                      </div>
+
+                      <div className="pt-3 flex items-center justify-between mt-auto border-t border-gray-50">
+                        <span className="text-sm font-bold text-[#F06225]">
+                          Rs. {item.price.toLocaleString()}
+                        </span>
+                        <button
+                          onClick={() => addToCart(item)}
+                          className="bg-[#F06225] hover:bg-[#D64E12] text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition-all active:scale-95 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </main>
+      )}
+
+      {/* 3. ADMIN DISPATCH DASHBOARD VIEW */}
+      {activeView === 'admin' && (
+        <div className="max-w-7xl mx-auto px-4 py-8 flex-1 w-full">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 pb-4 border-b border-gray-200 gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">Admin Dispatch Dashboard (Node.js Connected)</h2>
+              <p className="text-xs text-gray-500">Manage incoming customer orders and update delivery statuses.</p>
+            </div>
+            <button
+              onClick={fetchOrders}
+              className="bg-white hover:bg-gray-100 border border-gray-300 text-gray-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-[#F06225]" />
+              <span>Refresh Orders</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
+            <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs">
+              <p className="text-xs text-gray-500 font-medium">Total Incoming Orders</p>
+              <h3 className="text-2xl font-bold text-gray-900 mt-1">{orders.length}</h3>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs">
+              <p className="text-xs text-orange-600 font-medium">Pending Processing</p>
+              <h3 className="text-2xl font-bold text-[#F06225] mt-1">
+                {orders.filter(o => o.status === 'Pending').length}
+              </h3>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs">
+              <p className="text-xs text-blue-600 font-medium">Out for Delivery</p>
+              <h3 className="text-2xl font-bold text-blue-600 mt-1">
+                {orders.filter(o => o.status === 'Out for Delivery').length}
+              </h3>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs">
+              <p className="text-xs text-green-600 font-medium">Estimated Revenue</p>
+              <h3 className="text-2xl font-bold text-green-600 mt-1">
+                Rs. {orders.reduce((sum, o) => sum + o.total, 0).toLocaleString()}
+              </h3>
+            </div>
+          </div>
+
+          {/* Status Filter & Search */}
+          <div className="bg-white p-3 rounded-xl border border-gray-200 shadow-2xs mb-4 flex flex-col md:flex-row items-center justify-between gap-3">
+            <div className="flex items-center space-x-1 overflow-x-auto w-full md:w-auto">
+              {['All', 'Pending', 'Preparing', 'Out for Delivery', 'Delivered'].map(status => (
+                <button
+                  key={status}
+                  onClick={() => setAdminStatusFilter(status)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${adminStatusFilter === status
+                    ? 'bg-[#F06225] text-white shadow-xs'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    }`}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
+
+            <div className="w-full md:w-64">
+              <input
+                type="text"
+                value={adminSearch}
+                onChange={(e) => setAdminSearch(e.target.value)}
+                placeholder="Search orders..."
+                className="w-full px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#F06225]"
+              />
+            </div>
+          </div>
+
+          {/* Orders Table */}
+          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-2xs">
+            <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 font-semibold text-xs text-gray-700">
+              Live Order Queue
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-gray-50/50 border-b border-gray-200 text-gray-500 font-semibold text-[11px]">
+                    <th className="p-3">ID & Time</th>
+                    <th className="p-3">Customer</th>
+                    <th className="p-3">Zone & Address</th>
+                    <th className="p-3">Items</th>
+                    <th className="p-3">Total (LKR)</th>
+                    <th className="p-3">Status / Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {filteredAdminOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="p-6 text-center text-gray-400">
+                        No incoming orders yet. Place an order from the customer view!
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredAdminOrders.map(order => (
+                      <tr key={order.id} className="hover:bg-gray-50">
+                        <td className="p-3 font-bold text-[#F06225]">
+                          {order.id}
+                          <div className="text-[10px] text-gray-400 font-normal">{order.time}</div>
+                        </td>
+                        <td className="p-3">
+                          <div className="font-semibold">{order.name}</div>
+                          <div className="text-[11px] text-gray-500">{order.phone}</div>
+                        </td>
+                        <td className="p-3">
+                          <span className="bg-orange-50 text-orange-800 px-2 py-0.5 rounded text-[10px] font-bold">
+                            {order.zone}
+                          </span>
+                          <div className="text-[11px] text-gray-500 mt-0.5 max-w-[180px] truncate">{order.address}</div>
+                        </td>
+                        <td className="p-3">
+                          <ul className="text-[11px] text-gray-600">
+                            {order.items.map((i, idx) => (
+                              <li key={idx}>• {i.name} (x{i.qty})</li>
+                            ))}
+                          </ul>
+                        </td>
+                        <td className="p-3 font-bold">Rs. {order.total.toLocaleString()}</td>
+                        <td className="p-3 flex items-center space-x-2">
+                          <select
+                            value={order.status}
+                            onChange={(e) => updateOrderStatus(order.id, e.target.value)}
+                            className="px-2 py-1 rounded border text-xs font-semibold bg-white"
+                          >
+                            <option value="Pending">Pending</option>
+                            <option value="Preparing">Preparing</option>
+                            <option value="Out for Delivery">Out for Delivery</option>
+                            <option value="Delivered">Delivered</option>
+                          </select>
+                          <button
+                            onClick={() => {
+                              setActiveTrackingOrderId(order.id);
+                              setActiveView('tracking');
+                            }}
+                            className="bg-orange-100 hover:bg-orange-200 text-orange-800 px-2.5 py-1 rounded text-[11px] font-semibold"
+                          >
+                            Track
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4. LIVE GPS RIDER TRACKING VIEW */}
+      {activeView === 'tracking' && (
+        <div className="max-w-7xl mx-auto px-4 py-8 flex-1 w-full">
+          <LiveTrackingMap
+            orders={orders}
+            activeOrderId={activeTrackingOrderId}
+            onSelectOrder={(id) => setActiveTrackingOrderId(id)}
+          />
+        </div>
+      )}
+
+      {/* 5. CART DRAWER & WHATSAPP CHECKOUT */}
+      {isCartOpen && (
+        <div className="fixed inset-0 z-50 overflow-hidden">
+          <div
+            className="absolute inset-0 bg-black/40 backdrop-blur-xs"
+            onClick={() => setIsCartOpen(false)}
+          />
+          <div className="absolute inset-y-0 right-0 max-w-full flex pl-10">
+            <div className="w-screen max-w-md bg-white shadow-xl flex flex-col">
+              <div className="p-4 bg-[#F06225] text-white flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <ShoppingCart className="w-4 h-4" />
+                  <h2 className="text-sm font-bold">Your Order Cart</h2>
+                </div>
+                <button
+                  onClick={() => setIsCartOpen(false)}
+                  className="text-white text-lg font-bold"
+                >
+                  &times;
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 divide-y divide-gray-50 text-xs">
+                {cart.length === 0 ? (
+                  <div className="text-center py-10 text-gray-400">
+                    <p>Your cart is empty.</p>
+                  </div>
+                ) : (
+                  cart.map(item => (
+                    <div key={item.id} className="flex items-center justify-between py-2.5">
+                      <div className="flex items-center space-x-2.5 min-w-0">
+                        <img src={item.image} className="w-12 h-12 rounded-lg object-cover object-center shrink-0 border border-gray-100 bg-gray-50" alt={item.name} />
+                        <div className="min-w-0">
+                          <h4 className="font-bold text-gray-800 truncate">{item.name}</h4>
+                          <span className="text-[11px] text-[#F06225] font-semibold">
+                            Rs. {item.price} x {item.qty}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-1.5 shrink-0">
+                        <button
+                          onClick={() => updateQty(item.id, -1)}
+                          className="w-6 h-6 bg-gray-100 rounded font-bold hover:bg-gray-200"
+                        >
+                          -
+                        </button>
+                        <span className="font-bold w-4 text-center">{item.qty}</span>
+                        <button
+                          onClick={() => updateQty(item.id, 1)}
+                          className="w-6 h-6 bg-orange-100 text-orange-700 rounded font-bold hover:bg-orange-200"
+                        >
+                          +
+                        </button>
+                        <button
+                          onClick={() => removeFromCart(item.id)}
+                          className="text-gray-400 hover:text-red-500 text-xs px-1"
+                        >
+                          &times;
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {cart.length > 0 && (
+                <div className="p-4 bg-gray-50 border-t border-gray-200 space-y-2.5 text-xs">
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-gray-600">
+                      <span>Subtotal</span>
+                      <span className="font-semibold text-gray-900">Rs. {subtotal.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between text-gray-600">
+                      <span>Delivery Fee ({selectedZone})</span>
+                      <span className="font-semibold text-gray-900">Rs. {deliveryFee.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between text-sm font-bold text-gray-900 pt-1.5 border-t border-gray-200">
+                      <span>Total</span>
+                      <span className="text-[#F06225]">Rs. {totalAmount.toLocaleString()}</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    <input
+                      type="text"
+                      value={custName}
+                      onChange={(e) => setCustName(e.target.value)}
+                      placeholder="Your Full Name"
+                      className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#F06225]"
+                    />
+                    <input
+                      type="text"
+                      value={custPhone}
+                      onChange={(e) => setCustPhone(e.target.value)}
+                      placeholder="Phone Number (e.g., 0771234567)"
+                      className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#F06225]"
+                    />
+                    <textarea
+                      value={custAddress}
+                      onChange={(e) => setCustAddress(e.target.value)}
+                      placeholder="Delivery Address in Kegalle District"
+                      rows="2"
+                      className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#F06225]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 pt-1">
+                    <button
+                      onClick={() => handlePlaceOrder(false)}
+                      className="w-full bg-[#F06225] hover:bg-[#D64E12] text-white py-2.5 rounded-xl font-bold shadow-xs flex items-center justify-center space-x-1.5"
+                    >
+                      <span>Confirm & Place Order</span>
+                    </button>
+
+                    <button
+                      onClick={() => handlePlaceOrder(true)}
+                      className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-xl font-semibold shadow-xs flex items-center justify-center space-x-1.5 text-xs"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>Order via WhatsApp</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. MULTILINGUAL AI AGENT */}
+      <AIChatbot onAddToCart={addToCart} />
+
+      {/* 7. FOOTER */}
+      <footer className="bg-white border-t border-gray-200 mt-8 py-5 text-center text-xs text-gray-500">
+        <p className="font-semibold text-gray-800">Atukorala Bakery & Restaurant • Established 1926</p>
+        <p className="text-[11px] text-gray-400 mt-0.5">Kegalle District Delivery Service • Sabaragamuwa Province, Sri Lanka</p>
+      </footer>
+    </div>
+  );
+}
