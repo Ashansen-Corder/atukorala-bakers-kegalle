@@ -1,14 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShoppingCart,
   Search,
   MapPin,
   Plus,
-  Minus,
   RefreshCw,
-  ShoppingBag,
   MessageCircle,
-  ChevronRight
+  ArrowRight
 } from 'lucide-react';
 
 import KegalleExpressBikeAnimation from './components/KegalleExpressBikeAnimation';
@@ -80,6 +78,13 @@ export default function App() {
   const [activeTrackingOrderId, setActiveTrackingOrderId] = useState(null);
   const [adminStatusFilter, setAdminStatusFilter] = useState('All');
   const [adminSearch, setAdminSearch] = useState('');
+  const menuSectionRef = useRef(null);
+
+  const scrollToMenu = () => {
+    if (menuSectionRef.current) {
+      menuSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 700);
@@ -151,7 +156,7 @@ export default function App() {
   const totalAmount = subtotal + deliveryFee;
 
   // Checkout Handler: Synchronizes with Node.js backend & WhatsApp
-  const handlePlaceOrder = async (isWhatsAppOnly = false) => {
+  const handlePlaceOrder = async () => {
     if (cart.length === 0) return alert('Your cart is empty! Please add some items.');
     if (!custName.trim() || !custPhone.trim() || !custAddress.trim()) {
       return alert('Please enter your name, phone number, and address in Kegalle District.');
@@ -255,7 +260,7 @@ export default function App() {
           <div className="absolute -inset-3 rounded-full bg-orange-200/70 blur-lg animate-pulse"></div>
           <img
             src="/logo.jpg"
-            className="relative w-28 h-28 rounded-full object-cover border-2 border-[#F06225] shadow-lg"
+            className="relative w-28 h-28 rounded-full object-contain bg-white p-1 border-2 border-[#F06225] shadow-lg"
             alt="Atukorala Bakers Logo"
           />
         </div>
@@ -267,64 +272,56 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-gray-50/50 text-gray-800 text-sm flex flex-col justify-between">
-      {/* 1. HEADER */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      {/* 1. CLEAN TOP HEADER (NO LOGIN / SIGN UP BUTTONS) */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-200/80 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          {/* Brand Logo & Title */}
           <div
-            className="flex items-center space-x-3 cursor-pointer"
+            className="flex items-center space-x-3 cursor-pointer shrink-0"
             onClick={() => setActiveView('customer')}
           >
             <img
               src="/logo.jpg"
-              className="w-10 h-10 rounded-full object-cover border border-[#F06225] shadow-2xs"
+              className="w-10 h-10 rounded-full object-contain bg-white p-0.5 border-2 border-[#F06225] shadow-2xs"
               alt="Atukorala Bakers Logo"
             />
             <div>
-              <span className="text-base font-bold text-gray-900 block leading-tight">Atukorala Bakers</span>
-              <span className="text-[11px] text-[#F06225] font-semibold">Kegalle District Delivery</span>
+              <span className="text-base font-extrabold text-gray-950 block leading-tight tracking-tight">
+                Atukorala Bakers
+              </span>
+              <span className="text-[11px] text-[#F06225] font-semibold block">
+                Est. 1926 • Kegalle Delivery
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center space-x-2">
-            {/* Zone Selector */}
-            <div className="hidden sm:flex items-center bg-orange-50/80 border border-orange-200 px-3 py-1.5 rounded-xl text-xs font-medium text-orange-900">
-              <MapPin className="w-3.5 h-3.5 text-[#F06225] mr-1.5" />
-              <select
-                value={selectedZone}
-                onChange={(e) => setSelectedZone(e.target.value)}
-                className="bg-transparent font-bold focus:outline-none cursor-pointer"
-              >
-                {Object.keys(deliveryFees).map(zone => (
-                  <option key={zone} value={zone}>{zone} (Rs. {deliveryFees[zone]})</option>
-                ))}
-              </select>
-            </div>
-
+          {/* Right Controls: View Switcher Tabs & Cart Button */}
+          <div className="flex items-center space-x-2 sm:space-x-3">
             {/* View Tabs */}
-            <div className="bg-gray-100 p-1 rounded-xl flex space-x-1">
+            <div className="bg-gray-100 p-1 rounded-xl flex items-center space-x-1">
               <button
                 onClick={() => setActiveView('customer')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeView === 'customer'
-                  ? 'bg-[#F06225] text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900'
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${activeView === 'customer'
+                  ? 'bg-gray-950 text-white shadow-xs'
+                  : 'text-gray-600 hover:text-gray-950'
                   }`}
               >
                 Customer
               </button>
               <button
                 onClick={() => setActiveView('admin')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeView === 'admin'
-                  ? 'bg-[#F06225] text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900'
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${activeView === 'admin'
+                  ? 'bg-gray-950 text-white shadow-xs'
+                  : 'text-gray-600 hover:text-gray-950'
                   }`}
               >
                 Admin Panel
               </button>
               <button
                 onClick={() => setActiveView('tracking')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeView === 'tracking'
-                  ? 'bg-[#F06225] text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900'
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${activeView === 'tracking'
+                  ? 'bg-gray-950 text-white shadow-xs'
+                  : 'text-gray-600 hover:text-gray-950'
                   }`}
               >
                 Live Map
@@ -335,12 +332,12 @@ export default function App() {
             {activeView === 'customer' && (
               <button
                 onClick={() => setIsCartOpen(true)}
-                className="relative flex items-center bg-[#F06225] hover:bg-[#D64E12] text-white px-3.5 py-2 rounded-xl shadow-xs transition-all font-bold"
+                className="relative flex items-center bg-[#F06225] hover:bg-[#D64E12] text-white px-3.5 py-2 rounded-xl shadow-xs transition-all font-bold cursor-pointer shrink-0"
               >
-                <ShoppingCart className="w-3.5 h-3.5 mr-1.5" />
-                <span className="text-xs">Cart</span>
+                <ShoppingCart className="w-4 h-4 sm:mr-1.5" />
+                <span className="hidden sm:inline text-xs">Cart</span>
                 {cart.length > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
+                  <span className="absolute -top-1.5 -right-1.5 bg-gray-950 text-[#F7D31E] text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-extrabold border-2 border-white">
                     {cart.reduce((sum, i) => sum + i.qty, 0)}
                   </span>
                 )}
@@ -353,40 +350,167 @@ export default function App() {
       {/* 2. CUSTOMER STOREFRONT VIEW */}
       {activeView === 'customer' && (
         <main className="flex-1">
-          {/* Hero Banner with Clean Light / White Warm Aesthetic */}
-          <section className="relative overflow-hidden bg-gradient-to-r from-orange-50/60 via-white to-amber-50/40 border-b border-orange-100/70 py-6 md:py-8 px-4 sm:px-6 lg:px-8 shadow-xs">
-            {/* Decorative blurred background ambient glow divs */}
-            <div className="absolute top-0 right-1/4 w-96 h-96 bg-orange-100/40 rounded-full blur-3xl pointer-events-none"></div>
-            <div className="absolute -bottom-10 left-10 w-72 h-72 bg-amber-100/30 rounded-full blur-2xl pointer-events-none"></div>
+          {/* Full-Viewport Yellow Hero Section */}
+          <section className="relative overflow-x-clip bg-[#F7D31E] bg-gradient-to-br from-[#FCE038] via-[#F7D31E] to-[#EFC514] border-b border-amber-400/50 min-h-[calc(100vh-4rem)] py-12 sm:py-16 lg:py-20 flex flex-col justify-center px-4 sm:px-6 lg:px-8">
+            <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[640px] h-72 bg-yellow-200/45 rounded-full blur-3xl pointer-events-none"></div>
+            <div className="absolute -bottom-24 right-1/4 w-[420px] h-[420px] bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
 
-            <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-5 relative z-10">
-              {/* Left: Clean Brand Headline & Subtitle */}
-              <div className="max-w-md xl:max-w-lg text-center lg:text-left shrink-0">
-                <span className="bg-orange-100/80 text-[#F06225] text-[10px] uppercase tracking-widest px-3 py-1 rounded-full font-bold mb-2.5 inline-block border border-orange-200/80 shadow-2xs">
-                  Trusted Since 1926
+            {/* Top-Left Corner Dish (Full Image Visible) */}
+            <div className="hidden md:block absolute top-6 left-6 lg:top-8 lg:left-12 xl:left-20 pointer-events-none select-none z-0">
+              <div className="w-24 h-24 lg:w-32 lg:h-32 xl:w-40 xl:h-40 rounded-3xl overflow-hidden border-4 border-white shadow-xl -rotate-6 bg-white p-1.5 flex items-center justify-center">
+                <img
+                  src="/images/rice-and-curry.jpg"
+                  alt="Authentic Sri Lankan Rice and Curry"
+                  className="w-full h-full object-contain object-center rounded-2xl"
+                />
+              </div>
+            </div>
+
+            {/* Bottom-Left Corner Dish (Full Image Visible) */}
+            <div className="hidden md:block absolute bottom-6 left-6 lg:bottom-8 lg:left-12 xl:left-20 pointer-events-none select-none z-0">
+              <div className="flex items-end space-x-3">
+                <div className="w-28 h-28 lg:w-36 lg:h-36 xl:w-44 xl:h-44 rounded-3xl overflow-hidden border-4 border-white shadow-xl rotate-6 bg-white p-1.5 flex items-center justify-center">
+                  <img
+                    src="/images/samosa.jpg"
+                    alt="Crispy Golden Samosa"
+                    className="w-full h-full object-contain object-center rounded-2xl"
+                  />
+                </div>
+                <div className="hidden xl:block w-24 h-24 rounded-2xl overflow-hidden border-4 border-white shadow-lg -rotate-6 mb-2 bg-white p-1 flex items-center justify-center">
+                  <img
+                    src="/images/pol_roti.jpg"
+                    alt="Traditional Pol Roti"
+                    className="w-full h-full object-contain object-center rounded-xl"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Top-Right Corner Dish (Full Image Visible) */}
+            <div className="hidden md:block absolute top-6 right-6 lg:top-8 lg:right-12 xl:right-20 pointer-events-none select-none z-0">
+              <div className="w-24 h-24 lg:w-32 lg:h-32 xl:w-40 xl:h-40 rounded-3xl overflow-hidden border-4 border-white shadow-xl rotate-6 bg-white p-1.5 flex items-center justify-center">
+                <img
+                  src="/images/pol_roti.jpg"
+                  alt="Freshly Made Pol Roti"
+                  className="w-full h-full object-contain object-center rounded-2xl"
+                />
+              </div>
+            </div>
+
+            {/* Bottom-Right Corner Dish (Full Image Visible) */}
+            <div className="hidden md:block absolute bottom-6 right-6 lg:bottom-8 lg:right-12 xl:right-20 pointer-events-none select-none z-0">
+              <div className="flex items-end space-x-3">
+                <div className="hidden xl:block w-24 h-24 rounded-2xl overflow-hidden border-4 border-white shadow-lg rotate-6 mb-2 bg-white p-1 flex items-center justify-center">
+                  <img
+                    src="/images/pot_biriyani.jpg"
+                    alt="Clay Pot Biriyani"
+                    className="w-full h-full object-contain object-center rounded-xl"
+                  />
+                </div>
+                <div className="w-28 h-28 lg:w-36 lg:h-36 xl:w-44 xl:h-44 rounded-3xl overflow-hidden border-4 border-white shadow-xl -rotate-6 bg-white p-1.5 flex items-center justify-center">
+                  <img
+                    src="/images/muffins.jpg"
+                    alt="Freshly Baked Muffins"
+                    className="w-full h-full object-contain object-center rounded-2xl"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Centered Hero Content */}
+            <div className="max-w-lg lg:max-w-2xl xl:max-w-3xl mx-auto text-center relative z-10 w-full">
+              <div className="inline-flex items-center space-x-2 bg-gray-950/10 backdrop-blur-xs border border-gray-950/15 px-3.5 py-1.5 rounded-full mb-4">
+                <img
+                  src="/logo.jpg"
+                  alt="Atukorala Bakers Emblem"
+                  className="w-5 h-5 rounded-full object-contain bg-white border border-white"
+                />
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-950">
+                  Atukorala Bakery &amp; Restaurant • Est. 1926
                 </span>
-                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight mb-2 leading-tight text-gray-900">
-                  Authentic Bakery Treats &amp; <span className="text-[#F06225]">Meals in Kegalle</span>
-                </h1>
-                <p className="text-gray-600 text-xs sm:text-sm leading-relaxed">
-                  Order fresh short eats, rice &amp; kottu, celebration cakes, and beverages straight from Atukorala Bakery &amp; Restaurant.
-                </p>
               </div>
 
-              {/* Right: Compact Kegalle Express Delivery Motorcycle Badge */}
-              <div className="bg-white/95 backdrop-blur-md px-4 py-3 rounded-2xl border border-orange-200/80 text-center shadow-sm hover:shadow-md transition-shadow flex flex-col items-center shrink-0">
-                <div className="mb-0.5">
-                  <KegalleExpressBikeAnimation size={68} />
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-gray-950 leading-[1.12] mb-3">
+                Bakery &amp; Meal Delivery in Kegalle
+              </h1>
+              <p className="text-gray-900/85 text-xs sm:text-sm lg:text-base font-medium max-w-xl mx-auto leading-relaxed mb-7">
+                Order freshly baked short eats, hot rice &amp; curry, celebration cakes, and chilled beverages delivered fast across Kegalle District.
+              </p>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  scrollToMenu();
+                }}
+                className="bg-white rounded-2xl p-2 shadow-xl border border-black/10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 max-w-2xl mx-auto"
+              >
+                <div className="flex items-center bg-gray-50 sm:bg-transparent border border-gray-200 sm:border-0 sm:border-r sm:border-gray-200 rounded-xl sm:rounded-none px-3 py-2.5 sm:py-1.5 sm:pr-3 shrink-0">
+                  <MapPin className="w-4 h-4 text-[#F06225] mr-2 shrink-0" />
+                  <select
+                    value={selectedZone}
+                    onChange={(e) => setSelectedZone(e.target.value)}
+                    aria-label="Select Kegalle delivery zone"
+                    className="bg-transparent text-xs font-bold text-gray-900 focus:outline-none cursor-pointer w-full sm:w-auto"
+                  >
+                    {Object.keys(deliveryFees).map(zone => (
+                      <option key={zone} value={zone}>
+                        {zone} (Rs. {deliveryFees[zone]})
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <h3 className="font-bold text-[11px] uppercase tracking-wider text-gray-900 mt-1">Kegalle Express</h3>
-                <p className="text-[10px] text-[#F06225] font-semibold">Daily: 6.00 AM - 9.00 PM</p>
+
+                <div className="flex-1 flex items-center px-3 py-1 sm:py-0">
+                  <input
+                    type="text"
+                    value={custAddress}
+                    onChange={(e) => setCustAddress(e.target.value)}
+                    placeholder="Enter your delivery address in Kegalle..."
+                    className="w-full text-xs sm:text-sm text-gray-800 placeholder-gray-400 focus:outline-none bg-transparent py-1.5"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="bg-gray-950 hover:bg-gray-800 text-white font-extrabold text-xs tracking-wider uppercase px-6 py-3 rounded-xl shadow-sm transition-all active:scale-95 flex items-center justify-center space-x-2 shrink-0 cursor-pointer"
+                >
+                  <span>FIND FOOD</span>
+                  <ArrowRight className="w-4 h-4 text-[#F7D31E]" />
+                </button>
+              </form>
+
+              <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-2.5 bg-white/85 backdrop-blur-xs px-4 py-1.5 rounded-full border border-black/10 shadow-xs">
+                <KegalleExpressBikeAnimation size={32} />
+                <span className="text-[11px] font-bold text-gray-950">
+                  Kegalle Express Delivery
+                </span>
+                <span className="text-gray-400 hidden sm:inline">•</span>
+                <span className="text-[11px] font-semibold text-gray-800">
+                  Daily: 6.00 AM – 9.00 PM
+                </span>
+              </div>
+
+              <div className="flex md:hidden items-center justify-center gap-2.5 mt-6">
+                {[
+                  { src: '/images/rice-and-curry.jpg', alt: 'Rice And Curry' },
+                  { src: '/images/samosa.jpg', alt: 'Samosa' },
+                  { src: '/images/pol_roti.jpg', alt: 'Pol Roti' },
+                  { src: '/images/muffins.jpg', alt: 'Muffins' },
+                ].map((thumb) => (
+                  <img
+                    key={thumb.src}
+                    src={thumb.src}
+                    alt={thumb.alt}
+                    className="w-14 h-14 rounded-2xl object-contain bg-white p-0.5 border-2 border-white shadow-md"
+                  />
+                ))}
               </div>
             </div>
           </section>
 
           {/* Menu Catalog & Category Filter */}
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-3 mb-6">
+          <div id="menu-catalog" ref={menuSectionRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 scroll-mt-16">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-10">
               <div className="relative flex-1 w-full">
                 <Search className="absolute left-3.5 top-3 text-gray-400 w-4 h-4" />
                 <input
@@ -399,7 +523,7 @@ export default function App() {
               </div>
 
               {/* Exact Original Categories */}
-              <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 w-full md:w-auto">
+              <div className="flex items-center space-x-2 overflow-x-auto pb-1 w-full md:w-auto">
                 {['all', 'Rice & Kottu', 'Short Eats', 'Cakes', 'Breads', 'Beverages'].map(cat => (
                   <button
                     key={cat}
@@ -415,59 +539,75 @@ export default function App() {
               </div>
             </div>
 
-            {/* Menu Items Grid - Uniform Fixed Aspect Ratio & Consistent Responsive Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {filteredMenu.map(item => (
-                <div
-                  key={item.id}
-                  className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group h-full"
+            {/* Menu Items Grid - Full Image Visible (object-contain) Fitted to Container Size */}
+            {filteredMenu.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-gray-100 py-14 px-4 text-center shadow-xs">
+                <p className="text-sm font-bold text-gray-800 mb-1">No matching items found</p>
+                <p className="text-xs text-gray-500 mb-4">
+                  Try another search keyword or browse all bakery &amp; restaurant categories.
+                </p>
+                <button
+                  onClick={() => {
+                    setSearchQuery('');
+                    setActiveCategory('all');
+                  }}
+                  className="bg-[#F06225] hover:bg-[#D64E12] text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
                 >
-                  <div className="flex flex-col flex-1">
-                    {/* Consistent Uniform 4:3 Aspect Ratio Image Container */}
-                    <div className="relative w-full aspect-[4/3] overflow-hidden bg-gray-100 shrink-0">
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        loading="lazy"
-                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 block"
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src = '/logo.jpg';
-                        }}
-                      />
-                      <span className="absolute top-2.5 right-2.5 bg-white/95 backdrop-blur-xs text-[#F06225] border border-orange-200/60 text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-xs tracking-wide">
-                        {item.category}
-                      </span>
-                    </div>
-
-                    {/* Card Content with Fixed Line Heights for Perfect Row Alignment */}
-                    <div className="p-4 flex flex-col flex-1 justify-between">
-                      <div>
-                        <h3 className="font-bold text-gray-900 text-sm mb-1 leading-snug line-clamp-1" title={item.name}>
-                          {item.name}
-                        </h3>
-                        <p className="text-[11px] text-gray-500 line-clamp-2 leading-relaxed h-8">
-                          {item.desc}
-                        </p>
+                  Show All Items
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-12 lg:gap-x-14 lg:gap-y-14">
+                {filteredMenu.map(item => (
+                  <div
+                    key={item.id}
+                    className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group h-full"
+                  >
+                    <div className="flex flex-col flex-1">
+                      <div className="relative w-full aspect-[4/3] overflow-hidden bg-amber-50/60 border-b border-gray-100 p-2 flex items-center justify-center shrink-0">
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          loading="lazy"
+                          className="max-w-full max-h-full w-auto h-auto object-contain object-center group-hover:scale-105 transition-transform duration-500 block rounded-lg"
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = '/logo.jpg';
+                          }}
+                        />
+                        <span className="absolute top-2.5 right-2.5 bg-white/95 backdrop-blur-xs text-[#F06225] border border-orange-200/60 text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-xs tracking-wide">
+                          {item.category}
+                        </span>
                       </div>
 
-                      <div className="pt-3 flex items-center justify-between mt-auto border-t border-gray-50">
-                        <span className="text-sm font-bold text-[#F06225]">
-                          Rs. {item.price.toLocaleString()}
-                        </span>
-                        <button
-                          onClick={() => addToCart(item)}
-                          className="bg-[#F06225] hover:bg-[#D64E12] text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition-all active:scale-95 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Add</span>
-                        </button>
+                      <div className="p-4 flex flex-col flex-1 justify-between">
+                        <div>
+                          <h3 className="font-bold text-gray-900 text-sm mb-1 leading-snug line-clamp-1" title={item.name}>
+                            {item.name}
+                          </h3>
+                          <p className="text-[11px] text-gray-500 line-clamp-2 leading-relaxed h-8">
+                            {item.desc}
+                          </p>
+                        </div>
+
+                        <div className="pt-3 flex items-center justify-between mt-auto border-t border-gray-50">
+                          <span className="text-sm font-bold text-[#F06225]">
+                            Rs. {item.price.toLocaleString()}
+                          </span>
+                          <button
+                            onClick={() => addToCart(item)}
+                            className="bg-[#F06225] hover:bg-[#D64E12] text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition-all active:scale-95 cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </main>
       )}
@@ -633,7 +773,7 @@ export default function App() {
         </div>
       )}
 
-      {/* 5. CART DRAWER & WHATSAPP CHECKOUT */}
+      {/* 5. CART DRAWER & WHATSAPP CHECKOUT (ABOVE AI AGENT) */}
       {isCartOpen && (
         <div className="fixed inset-0 z-50 overflow-hidden">
           <div
@@ -641,15 +781,15 @@ export default function App() {
             onClick={() => setIsCartOpen(false)}
           />
           <div className="absolute inset-y-0 right-0 max-w-full flex pl-10">
-            <div className="w-screen max-w-md bg-white shadow-xl flex flex-col">
-              <div className="p-4 bg-[#F06225] text-white flex items-center justify-between">
+            <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col max-h-screen">
+              <div className="p-4 bg-[#F06225] text-white flex items-center justify-between shrink-0">
                 <div className="flex items-center space-x-2">
                   <ShoppingCart className="w-4 h-4" />
                   <h2 className="text-sm font-bold">Your Order Cart</h2>
                 </div>
                 <button
                   onClick={() => setIsCartOpen(false)}
-                  className="text-white text-lg font-bold"
+                  className="text-white text-lg font-bold cursor-pointer px-1"
                 >
                   &times;
                 </button>
@@ -664,7 +804,15 @@ export default function App() {
                   cart.map(item => (
                     <div key={item.id} className="flex items-center justify-between py-2.5">
                       <div className="flex items-center space-x-2.5 min-w-0">
-                        <img src={item.image} className="w-12 h-12 rounded-lg object-cover object-center shrink-0 border border-gray-100 bg-gray-50" alt={item.name} />
+                        <img
+                          src={item.image}
+                          className="w-12 h-12 rounded-lg object-contain object-center shrink-0 border border-gray-100 bg-amber-50/60 p-0.5"
+                          alt={item.name}
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = '/logo.jpg';
+                          }}
+                        />
                         <div className="min-w-0">
                           <h4 className="font-bold text-gray-800 truncate">{item.name}</h4>
                           <span className="text-[11px] text-[#F06225] font-semibold">
@@ -675,20 +823,20 @@ export default function App() {
                       <div className="flex items-center space-x-1.5 shrink-0">
                         <button
                           onClick={() => updateQty(item.id, -1)}
-                          className="w-6 h-6 bg-gray-100 rounded font-bold hover:bg-gray-200"
+                          className="w-6 h-6 bg-gray-100 rounded font-bold hover:bg-gray-200 cursor-pointer"
                         >
                           -
                         </button>
                         <span className="font-bold w-4 text-center">{item.qty}</span>
                         <button
                           onClick={() => updateQty(item.id, 1)}
-                          className="w-6 h-6 bg-orange-100 text-orange-700 rounded font-bold hover:bg-orange-200"
+                          className="w-6 h-6 bg-orange-100 text-orange-700 rounded font-bold hover:bg-orange-200 cursor-pointer"
                         >
                           +
                         </button>
                         <button
                           onClick={() => removeFromCart(item.id)}
-                          className="text-gray-400 hover:text-red-500 text-xs px-1"
+                          className="text-gray-400 hover:text-red-500 text-xs px-1 cursor-pointer"
                         >
                           &times;
                         </button>
@@ -699,7 +847,7 @@ export default function App() {
               </div>
 
               {cart.length > 0 && (
-                <div className="p-4 bg-gray-50 border-t border-gray-200 space-y-2.5 text-xs">
+                <div className="p-4 pb-6 bg-gray-50 border-t border-gray-200 space-y-2.5 text-xs shrink-0 overflow-y-auto max-h-[58vh]">
                   <div className="space-y-1">
                     <div className="flex justify-between text-gray-600">
                       <span>Subtotal</span>
@@ -742,14 +890,14 @@ export default function App() {
                   <div className="space-y-1.5 pt-1">
                     <button
                       onClick={() => handlePlaceOrder(false)}
-                      className="w-full bg-[#F06225] hover:bg-[#D64E12] text-white py-2.5 rounded-xl font-bold shadow-xs flex items-center justify-center space-x-1.5"
+                      className="w-full bg-[#F06225] hover:bg-[#D64E12] text-white py-2.5 rounded-xl font-bold shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
                     >
                       <span>Confirm & Place Order</span>
                     </button>
 
                     <button
                       onClick={() => handlePlaceOrder(true)}
-                      className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-xl font-semibold shadow-xs flex items-center justify-center space-x-1.5 text-xs"
+                      className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-xl font-semibold shadow-xs flex items-center justify-center space-x-1.5 text-xs cursor-pointer"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       <span>Order via WhatsApp</span>
@@ -762,8 +910,8 @@ export default function App() {
         </div>
       )}
 
-      {/* 6. MULTILINGUAL AI AGENT */}
-      <AIChatbot onAddToCart={addToCart} />
+      {/* 6. MULTILINGUAL AI AGENT (HIDDEN WHILE CART DRAWER IS OPEN) */}
+      {!isCartOpen && <AIChatbot onAddToCart={addToCart} />}
 
       {/* 7. FOOTER */}
       <footer className="bg-white border-t border-gray-200 mt-8 py-5 text-center text-xs text-gray-500">
