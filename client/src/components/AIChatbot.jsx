@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MessageSquare, Send, X, Bot, Sparkles, Plus, Check, ChevronDown } from 'lucide-react';
 
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
 /**
- * Multilingual AI Chatbot Assistant for Atukorala Bakery & Restaurant
- * Features:
- * - Natural Language Understanding for English, Sinhala (සිංහල), and Singlish
- * - Budget-based meal discovery (e.g., items under Rs. 500)
- * - Category recommendations (Kottu, Fried Rice, Short Eats, Cakes, Dodol, Ceylon Tea)
- * - Delivery inquiries across Kegalle District (fees, zones, times)
- * - 1-Click "Add to Cart" interactive item cards directly inside chat bubbles
+- Multilingual AI Chatbot Assistant for Atukorala Bakery & Restaurant
+- Features:
+- - Natural Language Understanding for English, Sinhala (සිංහල), and Singlish
+- - Budget-based meal discovery (e.g., items under Rs. 500)
+- - Category recommendations (Kottu, Fried Rice, Short Eats, Cakes, Dodol, Ceylon Tea)
+- - Delivery inquiries across Kegalle District (fees, zones, times)
+- - 1-Click "Add to Cart" interactive item cards directly inside chat bubbles
  */
 export default function AIChatbot({ onAddToCart }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -71,7 +73,7 @@ export default function AIChatbot({ onAddToCart }) {
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/chat', {
+      const response = await fetch(`${API_BASE}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: text, language })
@@ -180,11 +182,10 @@ export default function AIChatbot({ onAddToCart }) {
                 <button
                   key={lang.id}
                   onClick={() => setLanguage(lang.id)}
-                  className={`px-2 py-0.5 rounded-md font-semibold transition-all ${
-                    language === lang.id
+                  className={`px-2 py-0.5 rounded-md font-semibold transition-all ${language === lang.id
                       ? 'bg-[#F06225] text-white shadow-2xs'
                       : 'bg-white text-gray-600 hover:bg-orange-100 border border-orange-200'
-                  }`}
+                    }`}
                 >
                   {lang.label}
                 </button>
@@ -200,11 +201,10 @@ export default function AIChatbot({ onAddToCart }) {
                 className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-2xs ${
-                    msg.sender === 'user'
+                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-2xs ${msg.sender === 'user'
                       ? 'bg-[#F06225] text-white rounded-tr-xs'
                       : 'bg-white text-gray-800 border border-gray-200 rounded-tl-xs'
-                  }`}
+                    }`}
                 >
                   <p className="whitespace-pre-line leading-relaxed">{msg.text}</p>
                 </div>
@@ -239,11 +239,10 @@ export default function AIChatbot({ onAddToCart }) {
                             <button
                               onClick={() => handleAddItem(item)}
                               disabled={isAdded}
-                              className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold shrink-0 flex items-center space-x-1 transition-all ${
-                                isAdded
+                              className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold shrink-0 flex items-center space-x-1 transition-all ${isAdded
                                   ? 'bg-green-600 text-white'
                                   : 'bg-orange-50 hover:bg-[#F06225] text-[#F06225] hover:text-white border border-orange-200'
-                              }`}
+                                }`}
                             >
                               {isAdded ? (
                                 <>
@@ -306,8 +305,8 @@ export default function AIChatbot({ onAddToCart }) {
                 language === 'si'
                   ? 'කෑම වර්ගය හෝ අයවැය ලියන්න...'
                   : language === 'singlish'
-                  ? 'Kema hari budget eka type karanna...'
-                  : 'Ask about food, budget, or delivery...'
+                    ? 'Kema hari budget eka type karanna...'
+                    : 'Ask about food, budget, or delivery...'
               }
               className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#F06225] focus:bg-white transition-all"
             />
