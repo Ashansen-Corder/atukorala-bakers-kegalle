@@ -1,16 +1,16 @@
 /**
 - Atukorala Bakery & Restaurant - Backend Server (Est. 1926, Kegalle District)
 - Production REST API maintaining all predefined menu items and local /images/ paths.
-- Zero external dependency runtime with Express compatibility.
+- Express API for standalone Node.js and Vercel serverless deployments.
  */
 
 const express = require('express');
 const cors = require('cors');
-const url = require('url');
 
 const PORT = process.env.PORT || 5000;
 const app = express();
 app.use(cors());
+app.use(express.json());
 
 // Kegalle District Delivery Fees
 const deliveryFees = {
@@ -168,7 +168,7 @@ let orders = [
 function processAIChat(userMessage = '', clientLang = 'en') {
   const q = userMessage.toLowerCase().trim();
   const hasSinhalaScript = /[\u0D80-\u0DFF]/.test(userMessage);
-  let detectedLang = hasSinhalaScript ? 'si' : (clientLang || 'en');
+  const detectedLang = hasSinhalaScript ? 'si' : (clientLang || 'en');
 
   // Budget detection (e.g. 500, 1000, under 600)
   const budgetMatch = q.match(/(?:budget|under|below|adu|aduma|keeyada|mila|rupees|rs\.?|රු\.?)\s*(\d{2,4})|(\d{2,4})\s*(?:ta adu|aduwa|budget|under|below|rupees|rs\.?|ta)/i);
@@ -227,11 +227,171 @@ function processAIChat(userMessage = '', clientLang = 'en') {
     }
   }
 
-  // Short Eats, Buns & Rolls
-  if (q.includes('short eat') || q.includes('bun') || q.includes('roll') || q.includes('samosa') || q.includes('burger') || q.includes('මාළු පාන්') || q.includes('රෝල්ස්')) {
-    const items = menuItemsData.filter(i => i.category === 'Short Eats' || i.category === 'Breads');
-    if (detectedLang === 'si') {
-      return {
-        reply: `අපගේ නැවුම් බේකරි ෂෝට් ඊට්ස් සහ බනිස් වර්ග:`,
-        language: 'si',
-        recommendedItems: items.slice(0, 4)
+  if (q.includes('cake') || q.includes('brownie') || q.includes('muffin') || q.includes('කේක්') || q.includes('දොදොල්')) {
+    const items = menuItemsData.filter(i => i.category === 'Cakes');
+    const reply = detectedLang === 'si'
+      ? 'අපගේ නැවුම් කේක්, මෆින් සහ බ්‍රව්නීස් වර්ග:'
+      : clientLang === 'singlish'
+        ? 'Ape fresh cakes, muffins saha brownies mewa balanna:'
+        : 'Explore our freshly baked cakes, muffins, and brownies:';
+    return { reply, language: detectedLang, recommendedItems: items.slice(0, 4) };
+  }
+
+  if (q.includes('drink') || q.includes('juice') || q.includes('beverage') || q.includes('බීම')) {
+    const items = menuItemsData.filter(i => i.category === 'Beverages');
+    const reply = detectedLang === 'si'
+      ? 'අපගේ බීම සහ නැවුම් පලතුරු යුෂ වර්ග:'
+      : clientLang === 'singlish'
+        ? 'Ape drinks saha fresh fruit juice mewa thiyenawa:'
+        : 'Our drinks and fresh fruit juices:';
+    return { reply, language: detectedLang, recommendedItems: items.slice(0, 4) };
+  }
+
+  if (q.includes('delivery') || q.includes('deliver') || q.includes('fee') || q.includes('charge') || q.includes('ඩිලිවරි') || q.includes('ගාස්තු')) {
+    const feeList = Object.entries(deliveryFees)
+      .map(([zone, fee]) => `${zone}: Rs. ${fee}`)
+      .join(', ');
+    const reply = detectedLang === 'si'
+      ? `අපගේ කෑගල්ල දිස්ත්‍රික්කයේ බෙදාහැරීමේ ගාස්තු: ${feeList}.`
+      : clientLang === 'singlish'
+        ? `Kegalle district delivery fees mewa: ${feeList}.`
+        : `Delivery fees in the Kegalle District: ${feeList}.`;
+    return { reply, language: detectedLang, recommendedItems: [] };
+  }
+
+  if (q.includes('bread') || q.includes('roti') || q.includes('පාන්')) {
+    const items = menuItemsData.filter(i => i.category === 'Breads');
+    const reply = detectedLang === 'si'
+      ? 'අපගේ නැවුම්ව පිළියෙල කරන පාන් සහ රොටි වර්ග:'
+      : clientLang === 'singlish'
+        ? 'Ape fresh bread saha roti mewa thiyenawa:'
+        : 'Our freshly baked breads and roti:';
+    return { reply, language: detectedLang, recommendedItems: items.slice(0, 4) };
+  }
+
+  const reply = detectedLang === 'si'
+    ? 'ඔබට අපගේ මෙනුව, මිල ගණන් හෝ කෑගල්ල දිස්ත්‍රික්කයේ බෙදාහැරීම ගැන දැනගැනීමට අවශ්‍යද?'
+    : clientLang === 'singlish'
+      ? 'Menu eka, prices hari Kegalle district delivery gena ahanna puluwan!'
+      : 'I can help with our menu, prices, and delivery across the Kegalle District.';
+  return {
+    reply,
+    language: detectedLang === 'si' || clientLang === 'singlish' ? detectedLang : 'en',
+    recommendedItems: []
+  };
+}
+
+app.get(['/', '/api'], (req, res) => {
+  res.json({
+    name: BAKERY_LOCATION.name,
+    status: 'ok',
+    location: BAKERY_LOCATION
+  });
+});
+
+app.get('/api/menu', (req, res) => {
+  res.json(menuItemsData);
+});
+
+app.get('/api/orders', (req, res) => {
+  res.json(orders);
+});
+
+app.post('/api/orders', (req, res) => {
+  const payload = req.body || {};
+  const { name, phone, zone, address, items } = payload;
+  if (
+    typeof name !== 'string' || !name.trim() ||
+    typeof phone !== 'string' || !phone.trim() ||
+    typeof address !== 'string' || !address.trim() ||
+    !Object.prototype.hasOwnProperty.call(deliveryFees, zone) ||
+    !Array.isArray(items) || items.length === 0
+  ) {
+    return res.status(400).json({ error: 'Please provide customer details, a valid delivery zone, and at least one item.' });
+  }
+
+  const validItems = items.every(item =>
+    item &&
+    Number.isFinite(Number(item.price)) &&
+    Number(item.price) >= 0 &&
+    Number.isInteger(Number(item.qty)) &&
+    Number(item.qty) > 0
+  );
+  if (!validItems) {
+    return res.status(400).json({ error: 'Each order item must have a valid price and positive quantity.' });
+  }
+
+  const subtotal = items.reduce((sum, item) => sum + Number(item.price) * Number(item.qty), 0);
+  const deliveryFee = deliveryFees[zone];
+  const order = {
+    id: `ATK-${Date.now()}`,
+    time: new Date().toLocaleTimeString('en-LK', {
+      timeZone: 'Asia/Colombo',
+      hour: 'numeric',
+      minute: '2-digit'
+    }),
+    name: name.trim(),
+    phone: phone.trim(),
+    zone,
+    address: address.trim(),
+    items,
+    subtotal,
+    deliveryFee,
+    total: subtotal + deliveryFee,
+    status: 'Pending',
+    riderLocation: zoneCoordinates[zone]
+  };
+
+  orders.unshift(order);
+  return res.status(201).json({ message: 'Order placed successfully.', order });
+});
+
+app.patch('/api/orders/:id/status', (req, res) => {
+  const { status } = req.body || {};
+  const allowedStatuses = ['Pending', 'Preparing', 'Out for Delivery', 'Delivered'];
+  if (!allowedStatuses.includes(status)) {
+    return res.status(400).json({ error: 'Please provide a valid order status.' });
+  }
+
+  const order = orders.find(item => item.id === req.params.id);
+  if (!order) {
+    return res.status(404).json({ error: 'Order not found.' });
+  }
+
+  order.status = status;
+  if (status === 'Out for Delivery') {
+    order.riderLocation = zoneCoordinates[order.zone] || {
+      lat: BAKERY_LOCATION.lat,
+      lng: BAKERY_LOCATION.lng
+    };
+  }
+  return res.json({ message: 'Order status updated successfully.', order });
+});
+
+app.post('/api/chat', (req, res) => {
+  const { message, language } = req.body || {};
+  if (typeof message !== 'string') {
+    return res.status(400).json({ error: 'A chat message is required.' });
+  }
+  return res.json(processAIChat(message, language));
+});
+
+app.use((req, res) => {
+  res.status(404).json({ error: 'Endpoint not found.' });
+});
+
+app.use((err, req, res, _next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'Request body must contain valid JSON.' });
+  }
+  console.error('Unhandled API error:', err);
+  return res.status(500).json({ error: 'Internal server error.' });
+});
+
+module.exports = app;
+
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Atukorala Bakery API listening on port ${PORT}`);
+  });
+}
