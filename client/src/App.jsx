@@ -12,6 +12,7 @@ import {
 import KegalleExpressBikeAnimation from './components/KegalleExpressBikeAnimation';
 import AIChatbot from './components/AIChatbot';
 import LiveTrackingMap from './components/LiveTrackingMap';
+import { apiRequest } from './api';
 
 // ==========================================
 // PREDEFINED MENU ITEMS - FORMATTED FROM IMAGE FILENAMES
@@ -97,32 +98,38 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (activeView === 'admin') {
+      fetchOrders();
+    }
+  }, [activeView]);
+
   const fetchMenu = async () => {
     try {
-      const res = await fetch('/api/menu');
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          setMenuItems(data);
-        }
+      const data = await apiRequest('/api/menu');
+      if (Array.isArray(data) && data.length > 0) {
+        setMenuItems(data);
       }
     } catch (e) {
-      console.log('Using local predefined menu items');
+      console.warn('Using local predefined menu items because the API request failed.', e);
     }
   };
 
   const fetchOrders = async () => {
     try {
-      const res = await fetch('/api/orders');
-      if (res.ok) {
-        const data = await res.json();
-        setOrders(data);
-        if (data.length > 0 && !activeTrackingOrderId) {
-          setActiveTrackingOrderId(data[0].id);
-        }
+      const data = await apiRequest('/api/orders');
+      if (!Array.isArray(data)) {
+        throw new Error('The orders API returned an invalid response.');
       }
+
+      setOrders(data);
+      if (data.length > 0 && !activeTrackingOrderId) {
+        setActiveTrackingOrderId(data[0].id);
+      }
+      return true;
     } catch (e) {
       console.error('Failed to fetch orders from backend', e);
+      return false;
     }
   };
 
@@ -174,61 +181,64 @@ export default function App() {
     };
 
     try {
-      const res = await fetch('/api/orders', {
+      const data = await apiRequest('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(orderPayload)
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        const createdOrder = data.order;
-
-        // Structured WhatsApp Order Format
-        let waMsg = `🥖 *NEW ATUKORALA BAKERS ORDER* 🍰\n`;
-        waMsg += `*Order ID:* ${createdOrder.id}\n\n`;
-        waMsg += `👤 *Name:* ${custName}\n`;
-        waMsg += `📞 *Phone:* ${custPhone}\n`;
-        waMsg += `📍 *Zone:* ${selectedZone}\n`;
-        waMsg += `🏠 *Address:* ${custAddress}\n\n`;
-        waMsg += `🛒 *Items:*\n`;
-        cart.forEach((i, idx) => {
-          waMsg += `${idx + 1}. ${i.name} x ${i.qty} - Rs. ${(i.price * i.qty).toLocaleString()}\n`;
-        });
-        waMsg += `\n📦 *Subtotal:* Rs. ${subtotal.toLocaleString()}\n`;
-        waMsg += `🛵 *Delivery:* Rs. ${deliveryFee.toLocaleString()}\n`;
-        waMsg += `💰 *Total:* Rs. ${totalAmount.toLocaleString()}`;
-
-        window.open(`https://wa.me/94771234567?text=${encodeURIComponent(waMsg)}`, '_blank');
-
-        setCart([]);
-        setIsCartOpen(false);
-        setCustName('');
-        setCustPhone('');
-        setCustAddress('');
-        fetchOrders();
-        setActiveTrackingOrderId(createdOrder.id);
-
-        alert(`Order ${createdOrder.id} placed successfully! Synced with Node.js backend & WhatsApp.`);
+      const createdOrder = data.order;
+      if (!createdOrder?.id) {
+        throw new Error('The API did not return the created order.');
       }
+
+      // Structured WhatsApp Order Format
+      let waMsg = `🥖 *NEW ATUKORALA BAKERS ORDER* 🍰\n`;
+      waMsg += `*Order ID:* ${createdOrder.id}\n\n`;
+      waMsg += `👤 *Name:* ${custName}\n`;
+      waMsg += `📞 *Phone:* ${custPhone}\n`;
+      waMsg += `📍 *Zone:* ${selectedZone}\n`;
+      waMsg += `🏠 *Address:* ${custAddress}\n\n`;
+      waMsg += `🛒 *Items:*\n`;
+      cart.forEach((i, idx) => {
+        waMsg += `${idx + 1}. ${i.name} x ${i.qty} - Rs. ${(i.price * i.qty).toLocaleString()}\n`;
+      });
+      waMsg += `\n📦 *Subtotal:* Rs. ${subtotal.toLocaleString()}\n`;
+      waMsg += `🛵 *Delivery:* Rs. ${deliveryFee.toLocaleString()}\n`;
+      waMsg += `💰 *Total:* Rs. ${totalAmount.toLocaleString()}`;
+
+      window.open(`https://wa.me/94771234567?text=${encodeURIComponent(waMsg)}`, '_blank');
+
+      setCart([]);
+      setIsCartOpen(false);
+      setCustName('');
+      setCustPhone('');
+      setCustAddress('');
+      setOrders(prev => [createdOrder, ...prev.filter(order => order.id !== createdOrder.id)]);
+      setActiveTrackingOrderId(createdOrder.id);
+      await fetchOrders();
+
+      alert(`Order ${createdOrder.id} placed successfully! Synced with Node.js backend & WhatsApp.`);
     } catch (e) {
       console.error(e);
-      alert('Error placing order. Ensure Node.js server is running.');
+      alert(`Error placing order: ${e.message}`);
     }
   };
 
   const updateOrderStatus = async (id, status) => {
     try {
-      const res = await fetch(`/api/orders/${id}/status`, {
+      const data = await apiRequest(`/api/orders/${id}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status })
       });
-      if (res.ok) {
-        fetchOrders();
+      if (data.order) {
+        setOrders(prev => prev.map(order => order.id === id ? data.order : order));
       }
+      await fetchOrders();
     } catch (e) {
       console.error(e);
+      alert(`Could not update order status: ${e.message}`);
     }
   };
 

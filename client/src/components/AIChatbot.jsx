@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MessageSquare, Send, X, Bot, Sparkles, Plus, Check, ChevronDown } from 'lucide-react';
-
-const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+import { apiRequest } from '../api';
 
 /**
 - Multilingual AI Chatbot Assistant for Atukorala Bakery & Restaurant
@@ -73,27 +72,22 @@ export default function AIChatbot({ onAddToCart }) {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE}/api/chat`, {
+      const data = await apiRequest('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: text, language })
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        setMessages(prev => [
-          ...prev,
-          {
-            id: Date.now() + 1,
-            sender: 'ai',
-            text: data.reply,
-            language: data.language,
-            recommendedItems: data.recommendedItems || []
-          }
-        ]);
-      } else {
-        throw new Error('Chat API returned error');
-      }
+      setMessages(prev => [
+        ...prev,
+        {
+          id: Date.now() + 1,
+          sender: 'ai',
+          text: data.reply,
+          language: data.language,
+          recommendedItems: data.recommendedItems || []
+        }
+      ]);
     } catch (err) {
       console.error(err);
       setMessages(prev => [

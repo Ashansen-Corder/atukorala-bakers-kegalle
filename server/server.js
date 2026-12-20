@@ -6,11 +6,56 @@
 
 const express = require('express');
 const cors = require('cors');
+const mongoose = require('mongoose');
 
 const PORT = process.env.PORT || 5000;
 const app = express();
-app.use(cors());
+const corsOptions = {
+  origin: '*',
+  methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type']
+};
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json());
+
+const cachedConnection = global.mongooseConnection || (global.mongooseConnection = {
+  connection: null,
+  promise: null
+});
+
+async function connectDB() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    const error = new Error('MONGODB_URI is not configured.');
+    error.status = 503;
+    throw error;
+  }
+
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  if (mongoose.connection.readyState === 2 && cachedConnection.promise) {
+    return cachedConnection.promise;
+  }
+
+  cachedConnection.promise = mongoose.connect(uri, { bufferCommands: false })
+    .then(connection => {
+      cachedConnection.connection = connection;
+      return connection;
+    })
+    .catch(error => {
+      cachedConnection.promise = null;
+      throw error;
+    });
+
+  return cachedConnection.promise;
+}
+
+const asyncHandler = handler => (req, res, next) => {
+  Promise.resolve(handler(req, res, next)).catch(next);
+};
 
 // Kegalle District Delivery Fees
 const deliveryFees = {
@@ -41,6 +86,45 @@ const BAKERY_LOCATION = {
   phone: "+94 35 222 2345",
   whatsapp: "+94 77 123 4567"
 };
+
+const orderItemSchema = new mongoose.Schema({
+  id: Number,
+  name: { type: String, required: true, trim: true },
+  category: String,
+  price: { type: Number, required: true, min: 0 },
+  qty: { type: Number, required: true, min: 1 }
+}, { _id: false });
+
+const orderSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  time: { type: String, required: true },
+  name: { type: String, required: true, trim: true },
+  phone: { type: String, required: true, trim: true },
+  zone: { type: String, required: true, enum: Object.keys(deliveryFees) },
+  address: { type: String, required: true, trim: true },
+  items: { type: [orderItemSchema], required: true, validate: items => items.length > 0 },
+  subtotal: { type: Number, required: true, min: 0 },
+  deliveryFee: { type: Number, required: true, min: 0 },
+  total: { type: Number, required: true, min: 0 },
+  status: {
+    type: String,
+    required: true,
+    enum: ['Pending', 'Preparing', 'Out for Delivery', 'Delivered']
+  },
+  riderLocation: {
+    lat: { type: Number, required: true },
+    lng: { type: Number, required: true }
+  }
+}, { timestamps: true });
+
+const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);
+
+function serializeOrder(order) {
+  const { _id, __v, createdAt, updatedAt, ...data } = order.toObject
+    ? order.toObject()
+    : order;
+  return data;
+}
 
 // =========================================================================
 // MENU ITEMS DATA (Formatted directly from local /images/ filenames)
@@ -109,60 +193,6 @@ const menuItemsData = [
     console.log('Image auto-discovery note:', err.message);
   }
 })();
-
-// In-Memory Live Orders Queue
-let orders = [
-  {
-    id: 'ATK-4821',
-    time: '12:15 PM',
-    name: 'Dilshan Perera',
-    phone: '0771234567',
-    zone: 'Kegalle Town',
-    address: 'No 45, Kandy Road, Kegalle',
-    items: [
-      { id: 4, name: 'Thai Noodles', category: 'Rice & Kottu', price: 900, qty: 2 },
-      { id: 13, name: 'Fruit Juice', category: 'Beverages', price: 250, qty: 2 }
-    ],
-    subtotal: 2300,
-    deliveryFee: 200,
-    total: 2500,
-    status: 'Out for Delivery',
-    riderLocation: { lat: 7.2530, lng: 80.3450 }
-  },
-  {
-    id: 'ATK-4819',
-    time: '12:02 PM',
-    name: 'Kasun Weerasinghe',
-    phone: '0719876543',
-    zone: 'Mawanella',
-    address: 'Near Clock Tower, Mawanella',
-    items: [
-      { id: 1, name: 'Rice And Curry', category: 'Rice & Kottu', price: 750, qty: 3 },
-      { id: 5, name: 'Viyana Roll', category: 'Short Eats', price: 120, qty: 5 }
-    ],
-    subtotal: 2850,
-    deliveryFee: 350,
-    total: 3200,
-    status: 'Preparing',
-    riderLocation: { lat: 7.2525, lng: 80.3423 }
-  },
-  {
-    id: 'ATK-4815',
-    time: '11:45 AM',
-    name: 'Chamari Jayawardena',
-    phone: '0765554321',
-    zone: 'Rambukkana',
-    address: 'Station Road, Rambukkana',
-    items: [
-      { id: 8, name: 'Birthday Cake 1', category: 'Cakes', price: 2200, qty: 1 }
-    ],
-    subtotal: 2200,
-    deliveryFee: 300,
-    total: 2500,
-    status: 'Delivered',
-    riderLocation: { lat: 7.3225, lng: 80.3950 }
-  }
-];
 
 // Multilingual AI Agent Processor (English, Sinhala, Singlish)
 function processAIChat(userMessage = '', clientLang = 'en') {
@@ -293,11 +323,13 @@ app.get('/api/menu', (req, res) => {
   res.json(menuItemsData);
 });
 
-app.get('/api/orders', (req, res) => {
-  res.json(orders);
-});
+app.get('/api/orders', asyncHandler(async (req, res) => {
+  await connectDB();
+  const orders = await Order.find().sort({ createdAt: -1 }).lean();
+  res.json(orders.map(serializeOrder));
+}));
 
-app.post('/api/orders', (req, res) => {
+app.post('/api/orders', asyncHandler(async (req, res) => {
   const payload = req.body || {};
   const { name, phone, zone, address, items } = payload;
   if (
@@ -312,6 +344,7 @@ app.post('/api/orders', (req, res) => {
 
   const validItems = items.every(item =>
     item &&
+    typeof item.name === 'string' && item.name.trim() &&
     Number.isFinite(Number(item.price)) &&
     Number(item.price) >= 0 &&
     Number.isInteger(Number(item.qty)) &&
@@ -324,7 +357,7 @@ app.post('/api/orders', (req, res) => {
   const subtotal = items.reduce((sum, item) => sum + Number(item.price) * Number(item.qty), 0);
   const deliveryFee = deliveryFees[zone];
   const order = {
-    id: `ATK-${Date.now()}`,
+    id: `ATK-${Date.now()}-${new mongoose.Types.ObjectId().toString().slice(-6).toUpperCase()}`,
     time: new Date().toLocaleTimeString('en-LK', {
       timeZone: 'Asia/Colombo',
       hour: 'numeric',
@@ -342,18 +375,23 @@ app.post('/api/orders', (req, res) => {
     riderLocation: zoneCoordinates[zone]
   };
 
-  orders.unshift(order);
-  return res.status(201).json({ message: 'Order placed successfully.', order });
-});
+  await connectDB();
+  const savedOrder = await Order.create(order);
+  return res.status(201).json({
+    message: 'Order placed successfully.',
+    order: serializeOrder(savedOrder)
+  });
+}));
 
-app.patch('/api/orders/:id/status', (req, res) => {
+app.patch('/api/orders/:id/status', asyncHandler(async (req, res) => {
   const { status } = req.body || {};
   const allowedStatuses = ['Pending', 'Preparing', 'Out for Delivery', 'Delivered'];
   if (!allowedStatuses.includes(status)) {
     return res.status(400).json({ error: 'Please provide a valid order status.' });
   }
 
-  const order = orders.find(item => item.id === req.params.id);
+  await connectDB();
+  const order = await Order.findOne({ id: req.params.id });
   if (!order) {
     return res.status(404).json({ error: 'Order not found.' });
   }
@@ -365,8 +403,10 @@ app.patch('/api/orders/:id/status', (req, res) => {
       lng: BAKERY_LOCATION.lng
     };
   }
-  return res.json({ message: 'Order status updated successfully.', order });
-});
+
+  await order.save();
+  return res.json({ message: 'Order status updated successfully.', order: serializeOrder(order) });
+}));
 
 app.post('/api/chat', (req, res) => {
   const { message, language } = req.body || {};
@@ -383,6 +423,13 @@ app.use((req, res) => {
 app.use((err, req, res, _next) => {
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     return res.status(400).json({ error: 'Request body must contain valid JSON.' });
+  }
+  if (err.name === 'ValidationError' || err.name === 'CastError') {
+    return res.status(400).json({ error: err.message });
+  }
+  if (err.status === 503 || err.name?.startsWith('Mongo') || err.name?.startsWith('Mongoose')) {
+    console.error('Database request failed:', err);
+    return res.status(503).json({ error: 'Order storage is currently unavailable. Please try again shortly.' });
   }
   console.error('Unhandled API error:', err);
   return res.status(500).json({ error: 'Internal server error.' });
