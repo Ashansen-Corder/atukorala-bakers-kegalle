@@ -2,33 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Clock, LocateFixed, MapPin, Navigation, Phone, RotateCcw } from 'lucide-react';
-
-const FALLBACK_LOCATIONS = {
-  bakery: {
-    name: 'Atukorala Bakery & Restaurant',
-    branch: 'Main Branch - Kegalle Town',
-    address: 'Main Street, Kegalle, Sabaragamuwa Province, Sri Lanka',
-    lat: 7.25327,
-    lng: 80.34393
-  },
-  zones: {
-    'Kegalle Town': { lat: 7.2535, lng: 80.3465 },
-    Mawanella: { lat: 7.252, lng: 80.446 },
-    Rambukkana: { lat: 7.3225, lng: 80.395 },
-    Warakapola: { lat: 7.225, lng: 80.201 },
-    'Kegalle Suburbs': { lat: 7.265, lng: 80.362 }
-  }
-};
-
-function isCoordinate(location) {
-  return location &&
-    Number.isFinite(location.lat) && location.lat >= -90 && location.lat <= 90 &&
-    Number.isFinite(location.lng) && location.lng >= -180 && location.lng <= 180;
-}
-
-function toLeafletLatLng(location) {
-  return [location.lat, location.lng];
-}
+import {
+  FALLBACK_LOCATIONS,
+  distanceInKm,
+  isCoordinate,
+  toLeafletLatLng
+} from '../deliveryLocation';
 
 function createPopup(title, details = []) {
   const content = document.createElement('div');
@@ -42,16 +21,6 @@ function createPopup(title, details = []) {
     content.appendChild(row);
   });
   return content;
-}
-
-function distanceInKm(start, end) {
-  const radians = degrees => degrees * Math.PI / 180;
-  const latDelta = radians(end.lat - start.lat);
-  const lngDelta = radians(end.lng - start.lng);
-  const value = Math.sin(latDelta / 2) ** 2 +
-    Math.cos(radians(start.lat)) * Math.cos(radians(end.lat)) *
-    Math.sin(lngDelta / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
 }
 
 function routeSummary(distanceKm, durationSeconds) {
@@ -150,8 +119,14 @@ export default function LiveTrackingMap({
     if (!map || !isCoordinate(mapLocations.bakery)) return undefined;
 
     const zoneLocation = mapLocations.zones?.[selectedOrder?.zone];
-    const hasExactDestination = isCoordinate(selectedOrder?.destinationLocation);
-    const destination = hasExactDestination ? selectedOrder.destinationLocation : zoneLocation;
+    const hasDeliveryLocation = isCoordinate(selectedOrder?.deliveryLocation);
+    const hasLegacyDestination = isCoordinate(selectedOrder?.destinationLocation);
+    const hasExactDestination = hasDeliveryLocation || hasLegacyDestination;
+    const destination = hasDeliveryLocation
+      ? selectedOrder.deliveryLocation
+      : hasLegacyDestination
+        ? selectedOrder.destinationLocation
+        : zoneLocation;
     const hasRiderLocation = ['Out for Delivery', 'Delivered'].includes(selectedOrder?.status) &&
       isCoordinate(selectedOrder?.riderLocation);
 
@@ -178,7 +153,8 @@ export default function LiveTrackingMap({
       .addTo(map)
       .bindPopup(createPopup('Customer delivery pin', [
         selectedOrder.name || '',
-        selectedOrder.address || '',
+        selectedOrder.deliveryLocation?.area || selectedOrder.zone || '',
+        selectedOrder.deliveryLocation?.address || selectedOrder.address || '',
         hasExactDestination ? 'Pinned delivery location' : `${selectedOrder.zone} zone center (approximate)`
       ]));
 
@@ -292,6 +268,10 @@ export default function LiveTrackingMap({
     selectedOrder?.zone,
     selectedOrder?.name,
     selectedOrder?.address,
+    selectedOrder?.deliveryLocation?.area,
+    selectedOrder?.deliveryLocation?.address,
+    selectedOrder?.deliveryLocation?.lat,
+    selectedOrder?.deliveryLocation?.lng,
     selectedOrder?.destinationLocation?.lat,
     selectedOrder?.destinationLocation?.lng,
     selectedOrder?.riderLocation?.lat,
@@ -474,8 +454,18 @@ export default function LiveTrackingMap({
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-gray-600">Address:</span>
-                  <span className="max-w-[180px] break-words text-right font-medium text-gray-800">{selectedOrder.address}</span>
+                  <span className="max-w-[180px] break-words text-right font-medium text-gray-800">
+                    {selectedOrder.deliveryLocation?.address || selectedOrder.address}
+                  </span>
                 </div>
+                {isCoordinate(selectedOrder.deliveryLocation) && (
+                  <div className="flex justify-between gap-2">
+                    <span className="shrink-0 text-gray-600">Customer pin:</span>
+                    <span className="break-all text-right font-medium text-gray-800">
+                      {selectedOrder.deliveryLocation.lat.toFixed(5)}, {selectedOrder.deliveryLocation.lng.toFixed(5)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between gap-2">
                   <span className="text-gray-600">Route distance:</span>
                   <span className="font-bold text-gray-900">

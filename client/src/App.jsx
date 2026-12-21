@@ -17,6 +17,13 @@ import AIChatbot from './components/AIChatbot';
 import LiveTrackingMap from './components/LiveTrackingMap';
 import DeliveryLocationPicker from './components/DeliveryLocationPicker';
 import { apiRequest } from './api';
+import {
+  DELIVERY_FEES,
+  FALLBACK_BAKERY_LOCATION,
+  FALLBACK_DELIVERY_ZONES,
+  distanceInKm,
+  isCoordinate
+} from './deliveryLocation';
 
 // ==========================================
 // PREDEFINED MENU ITEMS - FORMATTED FROM IMAGE FILENAMES
@@ -54,15 +61,6 @@ const menuItemsData = [
   { id: 30, name: "Rice And Curry Special", category: "Rice & Kottu", price: 800, image: "/images/rice_and_curry.jpg", desc: "Traditional clay-pot cooked fragrant white rice with chicken curry, pol sambol, and dhal." }
 ];
 
-// Kegalle District Delivery Fees
-const deliveryFees = {
-  "Kegalle Town": 200,
-  "Mawanella": 350,
-  "Rambukkana": 300,
-  "Warakapola": 400,
-  "Kegalle Suburbs": 250
-};
-
 export default function App() {
   const [loading, setLoading] = useState(true);
   const [activeView, setActiveView] = useState('customer'); // 'customer' | 'admin' | 'tracking'
@@ -70,10 +68,25 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedZone, setSelectedZone] = useState('Kegalle Town');
+  const [manualZoneOverride, setManualZoneOverride] = useState(false);
+  const [showHeroLocationPicker, setShowHeroLocationPicker] = useState(false);
   const [locations, setLocations] = useState(null);
   const [locationsError, setLocationsError] = useState('');
   const [ordersError, setOrdersError] = useState(null);
-  const [selectedDestination, setSelectedDestination] = useState(null);
+  const [selectedDestination, setSelectedDestination] = useState(() => {
+    const coordinates = FALLBACK_DELIVERY_ZONES['Kegalle Town'];
+    const distanceKm = distanceInKm(FALLBACK_BAKERY_LOCATION, coordinates);
+    return {
+      ...coordinates,
+      area: 'Kegalle Town',
+      address: 'Kegalle Town',
+      distanceKm,
+      routeDurationMinutes: Math.max(1, Math.ceil(distanceKm / 25 * 60)),
+      routeSource: 'straight-line',
+      deliveryFee: DELIVERY_FEES['Kegalle Town'],
+      source: 'preset'
+    };
+  });
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -106,11 +119,6 @@ export default function App() {
       clearInterval(poller);
     };
   }, []);
-
-  useEffect(() => {
-    const zoneLocation = locations?.zones?.[selectedZone];
-    if (zoneLocation) setSelectedDestination(zoneLocation);
-  }, [selectedZone, locations]);
 
   useEffect(() => {
     if (activeView === 'admin') {
@@ -189,8 +197,29 @@ export default function App() {
   };
 
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-  const deliveryFee = cart.length > 0 ? (deliveryFees[selectedZone] || 200) : 0;
+  const deliveryFee = cart.length > 0 ? (DELIVERY_FEES[selectedZone] || 200) : 0;
   const totalAmount = subtotal + deliveryFee;
+
+  const handleHeroZoneChange = zone => {
+    setSelectedZone(zone);
+    setManualZoneOverride(true);
+    if (selectedDestination.source !== 'preset') return;
+
+    const coordinates = locations?.zones?.[zone] || FALLBACK_DELIVERY_ZONES[zone];
+    if (!coordinates) return;
+    const distanceKm = distanceInKm(FALLBACK_BAKERY_LOCATION, coordinates);
+    setSelectedDestination(current => ({
+      ...current,
+      ...coordinates,
+      area: zone,
+      address: zone,
+      distanceKm,
+      routeDurationMinutes: Math.max(1, Math.ceil(distanceKm / 25 * 60)),
+      routeSource: 'straight-line',
+      deliveryFee: DELIVERY_FEES[zone] || 200,
+      source: 'preset'
+    }));
+  };
 
   // Checkout Handler: Synchronizes with Node.js backend & WhatsApp
   const handlePlaceOrder = async () => {
@@ -198,16 +227,34 @@ export default function App() {
     if (!custName.trim() || !custPhone.trim() || !custAddress.trim()) {
       return alert('Please enter your name, phone number, and address in Kegalle District.');
     }
-    if (!selectedDestination) {
-      return alert(locationsError || 'Please wait for the delivery map location to load before placing your order.');
+    if (!isCoordinate(selectedDestination)) {
+      return alert('Choose a valid delivery pin before placing your order.');
     }
 
+    const deliveryLocationAddress = [custAddress.trim(), selectedDestination.address]
+      .filter(Boolean)
+      .join(', ');
+    const calculatedDistance = Number.isFinite(selectedDestination.distanceKm)
+      ? selectedDestination.distanceKm
+      : distanceInKm(FALLBACK_BAKERY_LOCATION, selectedDestination);
     const orderPayload = {
       name: custName,
       phone: custPhone,
       zone: selectedZone,
-      address: custAddress,
-      destinationLocation: selectedDestination,
+      address: custAddress.trim(),
+      destinationLocation: {
+        lat: selectedDestination.lat,
+        lng: selectedDestination.lng
+      },
+      deliveryLocation: {
+        address: deliveryLocationAddress,
+        area: selectedDestination.area || selectedZone,
+        lat: selectedDestination.lat,
+        lng: selectedDestination.lng,
+        distanceKm: calculatedDistance,
+        deliveryFee,
+        source: selectedDestination.source || 'preset'
+      },
       items: cart,
       subtotal,
       deliveryFee,
@@ -232,7 +279,9 @@ export default function App() {
       waMsg += `👤 *Name:* ${custName}\n`;
       waMsg += `📞 *Phone:* ${custPhone}\n`;
       waMsg += `📍 *Zone:* ${selectedZone}\n`;
-      waMsg += `🏠 *Address:* ${custAddress}\n\n`;
+      waMsg += `🏠 *Address:* ${deliveryLocationAddress}\n`;
+      waMsg += `📌 *Pin:* ${selectedDestination.lat.toFixed(5)}, ${selectedDestination.lng.toFixed(5)}\n`;
+      waMsg += `🛣️ *Distance:* ${calculatedDistance.toFixed(1)} km · about ${selectedDestination.routeDurationMinutes || Math.max(1, Math.ceil(calculatedDistance / 25 * 60))} min\n\n`;
       waMsg += `🛒 *Items:*\n`;
       cart.forEach((i, idx) => {
         waMsg += `${idx + 1}. ${i.name} x ${i.qty} - Rs. ${(i.price * i.qty).toLocaleString()}\n`;
@@ -504,13 +553,13 @@ export default function App() {
                   <MapPin className="mr-2 h-4 w-4 shrink-0 text-[#F66E24]" />
                   <select
                     value={selectedZone}
-                    onChange={(e) => setSelectedZone(e.target.value)}
+                    onChange={(e) => handleHeroZoneChange(e.target.value)}
                     aria-label="Select Kegalle delivery zone"
                     className="w-full cursor-pointer bg-transparent text-xs font-bold text-[#1A1412] focus:outline-none sm:w-auto"
                   >
-                    {Object.keys(deliveryFees).map(zone => (
+                    {Object.keys(DELIVERY_FEES).map(zone => (
                       <option key={zone} value={zone}>
-                        {zone} (Rs. {deliveryFees[zone]})
+                        {zone} (Rs. {DELIVERY_FEES[zone]})
                       </option>
                     ))}
                   </select>
@@ -534,6 +583,35 @@ export default function App() {
                   <ArrowRight className="h-4 w-4 text-[#F6b883]" />
                 </button>
               </form>
+
+              <div className="mx-auto mt-3 w-full max-w-2xl text-left">
+                <button
+                  type="button"
+                  onClick={() => setShowHeroLocationPicker(open => !open)}
+                  aria-expanded={showHeroLocationPicker}
+                  className="mx-auto flex items-center gap-1.5 rounded-full border border-[#e8d9cb] bg-white/80 px-3 py-1.5 text-[11px] font-bold text-[#70452f] shadow-sm hover:bg-white"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-[#F66E24]" />
+                  {showHeroLocationPicker ? 'Close exact location picker' : 'Pick an exact delivery spot'}
+                </button>
+                {showHeroLocationPicker && !isCartOpen && (
+                  <div className="mt-3 rounded-2xl border border-[#e8d9cb] bg-white p-3 shadow-lg sm:p-4">
+                    <DeliveryLocationPicker
+                      locations={locations}
+                      locationsError={locationsError}
+                      onRetryLocations={fetchLocations}
+                      zone={selectedZone}
+                      manualZoneOverride={manualZoneOverride}
+                      onManualZoneOverrideChange={setManualZoneOverride}
+                      onZoneChange={setSelectedZone}
+                      value={selectedDestination}
+                      onChange={setSelectedDestination}
+                      streetDetails={custAddress}
+                      onStreetDetailsChange={setCustAddress}
+                    />
+                  </div>
+                )}
+              </div>
 
               <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-[#e8d9cb] bg-white/75 px-4 py-2 shadow-sm backdrop-blur-sm">
                 <KegalleExpressBikeAnimation size={32} />
@@ -790,7 +868,13 @@ export default function App() {
                           <span className="bg-orange-50 text-orange-800 px-2 py-0.5 rounded text-[10px] font-bold">
                             {order.zone}
                           </span>
-                          <div className="text-[11px] text-gray-500 mt-0.5 max-w-[180px] truncate">{order.address}</div>
+                          <div className="mt-0.5 max-w-[220px] break-words text-[11px] text-gray-500">{order.address}</div>
+                          {isCoordinate(order.deliveryLocation) && (
+                            <div className="mt-1 max-w-[220px] break-words text-[10px] leading-relaxed text-gray-600">
+                              <div>{order.deliveryLocation.area}: {order.deliveryLocation.lat.toFixed(5)}, {order.deliveryLocation.lng.toFixed(5)}</div>
+                              <div>{order.deliveryLocation.distanceKm.toFixed(1)} km · Rs. {order.deliveryLocation.deliveryFee} · {order.deliveryLocation.source}</div>
+                            </div>
+                          )}
                         </td>
                         <td className="p-3">
                           <ul className="text-[11px] text-gray-600">
@@ -995,9 +1079,25 @@ export default function App() {
                       <span className="font-semibold text-gray-900">Rs. {subtotal.toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between text-gray-600">
-                      <span>Delivery Fee ({selectedZone})</span>
+                      <span>Delivery Fee ({manualZoneOverride ? 'manual' : 'nearest'} · {selectedZone})</span>
                       <span className="font-semibold text-gray-900">Rs. {deliveryFee.toLocaleString()}</span>
                     </div>
+                    <div className="flex justify-between gap-2 text-gray-600">
+                      <span className="shrink-0">Shop-to-pin route</span>
+                      <span className="text-right">
+                        {selectedDestination?.distanceKm?.toFixed(1) || '0.0'} km
+                        {selectedDestination?.routeDurationMinutes
+                          ? ` · about ${selectedDestination.routeDurationMinutes} min`
+                          : ''}
+                        {selectedDestination?.routeSource
+                          ? ` · ${selectedDestination.routeSource === 'road' ? 'road route' : 'estimate'}`
+                          : ''}
+                      </span>
+                    </div>
+                    <p className="text-[10px] leading-relaxed text-gray-500">
+                      {selectedDestination?.area || selectedZone} · Fee uses the {selectedZone} rate.
+                      {manualZoneOverride ? ' Manual zone override selected.' : ' Automatically matched to the nearest listed pricing zone.'}
+                    </p>
                     <div className="flex justify-between text-sm font-bold text-gray-900 pt-1.5 border-t border-gray-200">
                       <span>Total</span>
                       <span className="text-[#F66E24]">Rs. {totalAmount.toLocaleString()}</span>
@@ -1021,20 +1121,18 @@ export default function App() {
                       aria-label="Phone number"
                       className="w-full rounded-lg border border-[#e4d8cc] bg-white px-3 py-2 text-[#1A1412] focus:outline-none focus:ring-2 focus:ring-[#F66E24]/30"
                     />
-                    <textarea
-                      value={custAddress}
-                      onChange={(e) => setCustAddress(e.target.value)}
-                      placeholder="Delivery Address in Kegalle District"
-                      rows="2"
-                      aria-label="Delivery address"
-                      className="w-full rounded-lg border border-[#e4d8cc] bg-white px-3 py-2 text-[#1A1412] focus:outline-none focus:ring-2 focus:ring-[#F66E24]/30"
-                    />
                     <DeliveryLocationPicker
                       locations={locations}
                       locationsError={locationsError}
+                      onRetryLocations={fetchLocations}
                       zone={selectedZone}
+                      manualZoneOverride={manualZoneOverride}
+                      onManualZoneOverrideChange={setManualZoneOverride}
+                      onZoneChange={setSelectedZone}
                       value={selectedDestination}
                       onChange={setSelectedDestination}
+                      streetDetails={custAddress}
+                      onStreetDetailsChange={setCustAddress}
                     />
                   </div>
                   </div>

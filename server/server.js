@@ -114,6 +114,17 @@ const coordinateSchema = new mongoose.Schema({
   lng: { type: Number, required: true, min: -180, max: 180 }
 }, { _id: false });
 
+const deliveryLocationSources = ['map', 'gps', 'preset', 'search'];
+const deliveryLocationSchema = new mongoose.Schema({
+  address: { type: String, required: true, trim: true, maxlength: 500 },
+  area: { type: String, required: true, trim: true, maxlength: 120 },
+  lat: { type: Number, required: true, min: -90, max: 90 },
+  lng: { type: Number, required: true, min: -180, max: 180 },
+  distanceKm: { type: Number, required: true, min: 0, max: 2000 },
+  deliveryFee: { type: Number, required: true, min: 0 },
+  source: { type: String, required: true, enum: deliveryLocationSources }
+}, { _id: false });
+
 const orderSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true },
   time: { type: String, required: true },
@@ -131,6 +142,7 @@ const orderSchema = new mongoose.Schema({
     enum: ['Pending', 'Preparing', 'Out for Delivery', 'Delivered']
   },
   destinationLocation: { type: coordinateSchema, required: false },
+  deliveryLocation: { type: deliveryLocationSchema, required: false },
   riderLocation: { type: coordinateSchema, required: true }
 }, { timestamps: true });
 
@@ -149,6 +161,18 @@ function isValidCoordinate(coordinate) {
     coordinate.lat >= -90 && coordinate.lat <= 90 &&
     Number.isFinite(coordinate.lng) &&
     coordinate.lng >= -180 && coordinate.lng <= 180;
+}
+
+function isValidDeliveryLocation(location) {
+  return location &&
+    typeof location.address === 'string' && location.address.trim().length > 0 &&
+    location.address.trim().length <= 500 &&
+    typeof location.area === 'string' && location.area.trim().length > 0 &&
+    location.area.trim().length <= 120 &&
+    isValidCoordinate(location) &&
+    Number.isFinite(location.distanceKm) && location.distanceKm >= 0 && location.distanceKm <= 2000 &&
+    Number.isFinite(location.deliveryFee) && location.deliveryFee >= 0 &&
+    deliveryLocationSources.includes(location.source);
 }
 
 // =========================================================================
@@ -360,16 +384,26 @@ app.get('/api/orders', asyncHandler(async (req, res) => {
 
 app.post('/api/orders', asyncHandler(async (req, res) => {
   const payload = req.body || {};
-  const { name, phone, zone, address, items, destinationLocation } = payload;
+  const { name, phone, zone, address, items, destinationLocation, deliveryLocation } = payload;
+  const hasDeliveryLocation = deliveryLocation !== undefined && deliveryLocation !== null;
+  const requestedDestination = hasDeliveryLocation && isValidCoordinate(deliveryLocation)
+    ? deliveryLocation
+    : destinationLocation;
   if (
     typeof name !== 'string' || !name.trim() ||
     typeof phone !== 'string' || !phone.trim() ||
     typeof address !== 'string' || !address.trim() ||
     !Object.prototype.hasOwnProperty.call(deliveryFees, zone) ||
-    !isValidCoordinate(destinationLocation) ||
+    !isValidCoordinate(requestedDestination) ||
     !Array.isArray(items) || items.length === 0
   ) {
     return res.status(400).json({ error: 'Please provide customer details, a valid delivery zone and delivery pin, and at least one item.' });
+  }
+  if (hasDeliveryLocation && !isValidDeliveryLocation(deliveryLocation)) {
+    return res.status(400).json({ error: 'Delivery location must include a readable address, area, valid coordinates, distance, fee, and supported source.' });
+  }
+  if (hasDeliveryLocation && deliveryLocation.deliveryFee !== deliveryFees[zone]) {
+    return res.status(400).json({ error: 'Delivery fee must match the selected pricing zone.' });
   }
 
   const validItems = items.every(item =>
@@ -403,9 +437,18 @@ app.post('/api/orders', asyncHandler(async (req, res) => {
     total: subtotal + deliveryFee,
     status: 'Pending',
     destinationLocation: {
-      lat: Number(destinationLocation.lat),
-      lng: Number(destinationLocation.lng)
+      lat: Number(requestedDestination.lat),
+      lng: Number(requestedDestination.lng)
     },
+    deliveryLocation: hasDeliveryLocation ? {
+      address: deliveryLocation.address.trim(),
+      area: deliveryLocation.area.trim(),
+      lat: Number(deliveryLocation.lat),
+      lng: Number(deliveryLocation.lng),
+      distanceKm: Number(deliveryLocation.distanceKm),
+      deliveryFee,
+      source: deliveryLocation.source
+    } : undefined,
     riderLocation: {
       lat: BAKERY_LOCATION.lat,
       lng: BAKERY_LOCATION.lng
