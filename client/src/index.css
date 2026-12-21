@@ -4,4 +4,67 @@
 
 body {
   font-family: 'Inter', sans-serif;
+  color: #1A1412;
+  background-color: #FBF8F3;
+}
+
+.hero-mesh {
+  background-color: #FBF8F3;
+  background-image:
+    radial-gradient(ellipse at 50% 2%, rgba(255, 255, 255, 0.96), transparent 49%),
+    radial-gradient(ellipse at 4% 84%, rgba(246, 110, 36, 0.11), transparent 39%),
+    radial-gradient(ellipse at 98% 75%, rgba(196, 146, 104, 0.16), transparent 37%),
+    linear-gradient(135deg, #fcfaf6 0%, #f5ede3 100%);
+}
+
+.food-float {
+  will-change: transform;
+  animation: food-levitate 7s ease-in-out infinite;
+}
+
+.food-float--two {
+  animation-delay: -2.1s;
+  animation-duration: 8.5s;
+}
+
+.food-float--three {
+  animation-delay: -3.4s;
+  animation-duration: 7.8s;
+}
+
+.food-float--four {
+  animation-delay: -1.2s;
+  animation-duration: 9s;
+}
+
+@keyframes food-levitate {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-1deg);
+  }
+
+  50% {
+    transform: translate3d(0, -11px, 0) rotate(1.5deg);
+  }
+}
+
+@media (max-width: 639px) {
+  .food-float {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .food-float {
+    animation: none;
+    will-change: auto;
+  }
+}
+
+.leaflet-div-icon.custom-bakery-icon,
+.leaflet-div-icon.custom-dest-icon,
+.leaflet-div-icon.custom-rider-icon,
+.leaflet-div-icon.delivery-pin-icon {
+  border: 0;
+  background: transparent;
 }

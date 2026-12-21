@@ -116,12 +116,12 @@ export default function AIChatbot({ onAddToCart }) {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50">
+    <div className="fixed bottom-[calc(4.5rem_+_env(safe-area-inset-bottom))] right-3 z-[60] sm:right-5 lg:bottom-5">
       {/* Floating Toggle Button */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="relative flex items-center space-x-2.5 bg-gradient-to-r from-[#F06225] to-[#D64E12] text-white px-4 py-3 rounded-full shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105 group border-2 border-white/30"
+          className="group relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/30 bg-gradient-to-r from-[#F66E24] to-[#D95817] p-0 text-white shadow-xl transition-all duration-300 hover:scale-105 hover:shadow-2xl sm:h-auto sm:w-auto sm:justify-start sm:space-x-2.5 sm:px-4 sm:py-3"
           aria-label="Open AI Assistant"
         >
           <div className="relative">
@@ -129,15 +129,15 @@ export default function AIChatbot({ onAddToCart }) {
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-green-400 rounded-full border-2 border-white animate-pulse"></span>
           </div>
           <span className="text-xs font-bold tracking-wide hidden sm:inline">Atukorala AI Concierge</span>
-          <span className="bg-white/20 text-[10px] px-1.5 py-0.5 rounded font-medium">3 Langs</span>
+          <span className="hidden rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-medium sm:inline">3 Langs</span>
         </button>
       )}
 
       {/* Main Chat Drawer / Window */}
       {isOpen && (
-        <div className="w-[340px] sm:w-[380px] h-[520px] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div className="flex h-[min(520px,calc(100dvh_-_7rem))] w-[calc(100vw_-_1.5rem)] max-w-[380px] flex-col overflow-hidden rounded-2xl border border-[#e9dfd4] bg-white shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200">
           {/* Header */}
-          <div className="bg-gradient-to-r from-[#F06225] to-[#D64E12] text-white p-3.5 flex items-center justify-between shadow-xs">
+          <div className="bg-gradient-to-r from-[#F66E24] to-[#D95817] text-white p-3.5 flex items-center justify-between shadow-xs">
             <div className="flex items-center space-x-2.5">
               <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center border border-white/30">
                 <Bot className="w-4 h-4 text-white" />
@@ -177,7 +177,7 @@ export default function AIChatbot({ onAddToCart }) {
                   key={lang.id}
                   onClick={() => setLanguage(lang.id)}
                   className={`px-2 py-0.5 rounded-md font-semibold transition-all ${language === lang.id
-                      ? 'bg-[#F06225] text-white shadow-2xs'
+                      ? 'bg-[#F66E24] text-white shadow-2xs'
                       : 'bg-white text-gray-600 hover:bg-orange-100 border border-orange-200'
                     }`}
                 >
@@ -196,7 +196,7 @@ export default function AIChatbot({ onAddToCart }) {
               >
                 <div
                   className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-2xs ${msg.sender === 'user'
-                      ? 'bg-[#F06225] text-white rounded-tr-xs'
+                      ? 'bg-[#F66E24] text-white rounded-tr-xs'
                       : 'bg-white text-gray-800 border border-gray-200 rounded-tl-xs'
                     }`}
                 >
@@ -225,7 +225,7 @@ export default function AIChatbot({ onAddToCart }) {
                               />
                               <div className="min-w-0">
                                 <h4 className="font-bold text-gray-900 text-[11px] truncate">{item.name}</h4>
-                                <span className="text-[10px] font-bold text-[#F06225]">
+                                <span className="text-[10px] font-bold text-[#F66E24]">
                                   Rs. {item.price.toLocaleString()}
                                 </span>
                               </div>
@@ -235,7 +235,7 @@ export default function AIChatbot({ onAddToCart }) {
                               disabled={isAdded}
                               className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold shrink-0 flex items-center space-x-1 transition-all ${isAdded
                                   ? 'bg-green-600 text-white'
-                                  : 'bg-orange-50 hover:bg-[#F06225] text-[#F06225] hover:text-white border border-orange-200'
+                                  : 'bg-orange-50 hover:bg-[#F66E24] text-[#F66E24] hover:text-white border border-orange-200'
                                 }`}
                             >
                               {isAdded ? (
@@ -261,9 +261,9 @@ export default function AIChatbot({ onAddToCart }) {
 
             {isLoading && (
               <div className="flex items-center space-x-1.5 bg-white border border-gray-200 px-3 py-2 rounded-xl w-fit shadow-2xs">
-                <div className="w-1.5 h-1.5 rounded-full bg-[#F06225] animate-bounce"></div>
-                <div className="w-1.5 h-1.5 rounded-full bg-[#F06225] animate-bounce [animation-delay:0.2s]"></div>
-                <div className="w-1.5 h-1.5 rounded-full bg-[#F06225] animate-bounce [animation-delay:0.4s]"></div>
+                <div className="w-1.5 h-1.5 rounded-full bg-[#F66E24] animate-bounce"></div>
+                <div className="w-1.5 h-1.5 rounded-full bg-[#F66E24] animate-bounce [animation-delay:0.2s]"></div>
+                <div className="w-1.5 h-1.5 rounded-full bg-[#F66E24] animate-bounce [animation-delay:0.4s]"></div>
                 <span className="text-[10px] text-gray-400 ml-1">Atukorala AI thinking...</span>
               </div>
             )}
@@ -276,7 +276,7 @@ export default function AIChatbot({ onAddToCart }) {
               <button
                 key={idx}
                 onClick={() => handleSendMessage(prompt)}
-                className="whitespace-nowrap bg-gray-100 hover:bg-orange-50 hover:text-[#F06225] text-gray-700 px-2.5 py-1 rounded-full text-[10px] font-medium border border-gray-200 transition-colors shrink-0"
+                className="whitespace-nowrap bg-gray-100 hover:bg-orange-50 hover:text-[#F66E24] text-gray-700 px-2.5 py-1 rounded-full text-[10px] font-medium border border-gray-200 transition-colors shrink-0"
               >
                 {prompt}
               </button>
@@ -302,12 +302,12 @@ export default function AIChatbot({ onAddToCart }) {
                     ? 'Kema hari budget eka type karanna...'
                     : 'Ask about food, budget, or delivery...'
               }
-              className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#F06225] focus:bg-white transition-all"
+              className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#F66E24] focus:bg-white transition-all"
             />
             <button
               type="submit"
               disabled={!inputMessage.trim() || isLoading}
-              className="bg-[#F06225] hover:bg-[#D64E12] disabled:opacity-50 text-white p-2 rounded-xl shadow-xs transition-colors shrink-0"
+              className="bg-[#F66E24] hover:bg-[#D95817] disabled:opacity-50 text-white p-2 rounded-xl shadow-xs transition-colors shrink-0"
             >
               <Send className="w-4 h-4" />
             </button>

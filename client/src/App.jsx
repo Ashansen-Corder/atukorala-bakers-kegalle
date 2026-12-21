@@ -6,12 +6,16 @@ import {
   Plus,
   RefreshCw,
   MessageCircle,
-  ArrowRight
+  ArrowRight,
+  Store,
+  Map,
+  ShieldCheck
 } from 'lucide-react';
 
 import KegalleExpressBikeAnimation from './components/KegalleExpressBikeAnimation';
 import AIChatbot from './components/AIChatbot';
 import LiveTrackingMap from './components/LiveTrackingMap';
+import DeliveryLocationPicker from './components/DeliveryLocationPicker';
 import { apiRequest } from './api';
 
 // ==========================================
@@ -66,6 +70,10 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedZone, setSelectedZone] = useState('Kegalle Town');
+  const [locations, setLocations] = useState(null);
+  const [locationsError, setLocationsError] = useState('');
+  const [ordersError, setOrdersError] = useState(null);
+  const [selectedDestination, setSelectedDestination] = useState(null);
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -91,12 +99,18 @@ export default function App() {
     const timer = setTimeout(() => setLoading(false), 700);
     fetchOrders();
     fetchMenu();
+    fetchLocations();
     const poller = setInterval(fetchOrders, 10000);
     return () => {
       clearTimeout(timer);
       clearInterval(poller);
     };
   }, []);
+
+  useEffect(() => {
+    const zoneLocation = locations?.zones?.[selectedZone];
+    if (zoneLocation) setSelectedDestination(zoneLocation);
+  }, [selectedZone, locations]);
 
   useEffect(() => {
     if (activeView === 'admin') {
@@ -115,6 +129,20 @@ export default function App() {
     }
   };
 
+  const fetchLocations = async () => {
+    try {
+      const data = await apiRequest('/api/locations');
+      if (!data?.bakery || !data?.zones) {
+        throw new Error('The delivery locations API returned an invalid response.');
+      }
+      setLocations(data);
+      setLocationsError(null);
+    } catch (e) {
+      console.error('Failed to fetch delivery map locations', e);
+      setLocationsError({ status: e.status ?? null, message: e.message });
+    }
+  };
+
   const fetchOrders = async () => {
     try {
       const data = await apiRequest('/api/orders');
@@ -123,11 +151,13 @@ export default function App() {
       }
 
       setOrders(data);
+      setOrdersError(null);
       if (data.length > 0 && !activeTrackingOrderId) {
         setActiveTrackingOrderId(data[0].id);
       }
       return true;
     } catch (e) {
+      setOrdersError({ status: e.status ?? null, message: e.message });
       console.error('Failed to fetch orders from backend', e);
       return false;
     }
@@ -168,12 +198,16 @@ export default function App() {
     if (!custName.trim() || !custPhone.trim() || !custAddress.trim()) {
       return alert('Please enter your name, phone number, and address in Kegalle District.');
     }
+    if (!selectedDestination) {
+      return alert(locationsError || 'Please wait for the delivery map location to load before placing your order.');
+    }
 
     const orderPayload = {
       name: custName,
       phone: custPhone,
       zone: selectedZone,
       address: custAddress,
+      destinationLocation: selectedDestination,
       items: cart,
       subtotal,
       deliveryFee,
@@ -242,6 +276,18 @@ export default function App() {
     }
   };
 
+  const updateRiderLocation = async (id, riderLocation) => {
+    const data = await apiRequest(`/api/orders/${id}/location`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ riderLocation })
+    });
+    if (data.order) {
+      setOrders(prev => prev.map(order => order.id === id ? data.order : order));
+    }
+    return data.order;
+  };
+
   // Filtered Menu
   const filteredMenu = menuItems.filter(item => {
     const matchesCat = activeCategory === 'all' || item.category === activeCategory;
@@ -270,89 +316,89 @@ export default function App() {
           <div className="absolute -inset-3 rounded-full bg-orange-200/70 blur-lg animate-pulse"></div>
           <img
             src="/logo.jpg"
-            className="relative w-28 h-28 rounded-full object-contain bg-white p-1 border-2 border-[#F06225] shadow-lg"
+            className="relative w-28 h-28 rounded-full object-contain bg-white p-1 border-2 border-[#F66E24] shadow-lg"
             alt="Atukorala Bakers Logo"
           />
         </div>
-        <h1 className="text-xl font-bold tracking-tight text-[#F06225]">ATUKORALA BAKERS</h1>
+        <h1 className="text-xl font-bold tracking-tight text-[#F66E24]">ATUKORALA BAKERS</h1>
         <p className="text-[11px] tracking-widest uppercase text-gray-500 mt-1">Bakery & Restaurant • est 1926</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50/50 text-gray-800 text-sm flex flex-col justify-between">
+    <div className="min-h-screen bg-[#FBF8F3] pb-20 text-sm text-[#1A1412] flex flex-col justify-between lg:pb-0">
       {/* 1. CLEAN TOP HEADER (NO LOGIN / SIGN UP BUTTONS) */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-200/80 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-40 border-b border-[#e9dfd4] bg-[#FBF8F3]/95 shadow-sm backdrop-blur-md">
+        <div className="mx-auto flex h-[4.25rem] max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           {/* Brand Logo & Title */}
-          <div
-            className="flex items-center space-x-3 cursor-pointer shrink-0"
+          <button
+            type="button"
+            className="flex min-w-0 shrink items-center gap-2 sm:gap-3"
             onClick={() => setActiveView('customer')}
           >
             <img
               src="/logo.jpg"
-              className="w-10 h-10 rounded-full object-contain bg-white p-0.5 border-2 border-[#F06225] shadow-2xs"
+              className="h-9 w-9 shrink-0 rounded-full border-2 border-[#F66E24] bg-white p-0.5 shadow-sm sm:h-10 sm:w-10"
               alt="Atukorala Bakers Logo"
             />
-            <div>
-              <span className="text-base font-extrabold text-gray-950 block leading-tight tracking-tight">
-                Atukorala Bakers
+            <div className="min-w-0 text-left">
+              <span className="block truncate text-[13px] font-extrabold leading-tight tracking-tight text-[#1A1412] sm:text-base">
+                Atukorala Bakers &amp; Restaurant
               </span>
-              <span className="text-[11px] text-[#F06225] font-semibold block">
-                Est. 1926 • Kegalle Delivery
+              <span className="hidden text-[11px] font-semibold text-[#9A4A23] sm:block">
+                Est. 1926 · Kegalle Main Branch
               </span>
             </div>
-          </div>
+          </button>
 
           {/* Right Controls: View Switcher Tabs & Cart Button */}
-          <div className="flex items-center space-x-2 sm:space-x-3">
+          <div className="hidden shrink-0 items-center gap-3 lg:flex">
             {/* View Tabs */}
-            <div className="bg-gray-100 p-1 rounded-xl flex items-center space-x-1">
+            <nav aria-label="Main navigation" className="flex items-center gap-1 rounded-full border border-[#e9dfd4] bg-white/80 p-1">
               <button
                 onClick={() => setActiveView('customer')}
-                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${activeView === 'customer'
-                  ? 'bg-gray-950 text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-950'
+                className={`rounded-full px-3.5 py-2 text-xs font-bold transition-colors ${activeView === 'customer'
+                  ? 'bg-[#1A1412] text-white shadow-sm'
+                  : 'text-[#685d55] hover:bg-[#f5eee5] hover:text-[#1A1412]'
                   }`}
               >
-                Customer
+                Menu
               </button>
               <button
                 onClick={() => setActiveView('admin')}
-                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${activeView === 'admin'
-                  ? 'bg-gray-950 text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-950'
+                className={`rounded-full px-3.5 py-2 text-xs font-bold transition-colors ${activeView === 'admin'
+                  ? 'bg-[#1A1412] text-white shadow-sm'
+                  : 'text-[#685d55] hover:bg-[#f5eee5] hover:text-[#1A1412]'
                   }`}
               >
                 Admin Panel
               </button>
               <button
                 onClick={() => setActiveView('tracking')}
-                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${activeView === 'tracking'
-                  ? 'bg-gray-950 text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-950'
+                className={`rounded-full px-3.5 py-2 text-xs font-bold transition-colors ${activeView === 'tracking'
+                  ? 'bg-[#1A1412] text-white shadow-sm'
+                  : 'text-[#685d55] hover:bg-[#f5eee5] hover:text-[#1A1412]'
                   }`}
               >
-                Live Map
+                Live map
               </button>
-            </div>
+            </nav>
 
             {/* Cart Button */}
-            {activeView === 'customer' && (
-              <button
-                onClick={() => setIsCartOpen(true)}
-                className="relative flex items-center bg-[#F06225] hover:bg-[#D64E12] text-white px-3.5 py-2 rounded-xl shadow-xs transition-all font-bold cursor-pointer shrink-0"
-              >
-                <ShoppingCart className="w-4 h-4 sm:mr-1.5" />
-                <span className="hidden sm:inline text-xs">Cart</span>
-                {cart.length > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 bg-gray-950 text-[#F7D31E] text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-extrabold border-2 border-white">
-                    {cart.reduce((sum, i) => sum + i.qty, 0)}
-                  </span>
-                )}
-              </button>
-            )}
+            <button
+              onClick={() => setIsCartOpen(true)}
+              className="relative flex shrink-0 items-center gap-2 rounded-full bg-[#F66E24] px-4 py-2.5 font-bold text-white shadow-sm transition hover:bg-[#D95817]"
+              aria-label={`Open cart, ${cart.reduce((sum, item) => sum + item.qty, 0)} items`}
+            >
+              <ShoppingCart className="h-4 w-4" />
+              <span className="text-xs">Cart</span>
+              {cart.length > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#FBF8F3] bg-[#1A1412] px-1 text-[10px] font-extrabold text-white">
+                  {cart.reduce((sum, item) => sum + item.qty, 0)}
+                </span>
+              )}
+            </button>
           </div>
         </div>
       </header>
@@ -360,91 +406,91 @@ export default function App() {
       {/* 2. CUSTOMER STOREFRONT VIEW */}
       {activeView === 'customer' && (
         <main className="flex-1">
-          {/* Full-Viewport Yellow Hero Section */}
-          <section className="relative overflow-x-clip bg-[#F7D31E] bg-gradient-to-br from-[#FCE038] via-[#F7D31E] to-[#EFC514] border-b border-amber-400/50 min-h-[calc(100vh-4rem)] py-12 sm:py-16 lg:py-20 flex flex-col justify-center px-4 sm:px-6 lg:px-8">
-            <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[640px] h-72 bg-yellow-200/45 rounded-full blur-3xl pointer-events-none"></div>
-            <div className="absolute -bottom-24 right-1/4 w-[420px] h-[420px] bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
+          {/* Heritage bakery storefront hero */}
+          <section className="hero-mesh relative isolate flex min-h-[calc(100svh_-_4.25rem)] flex-col justify-center overflow-hidden border-b border-[#e9dfd4] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+            <div className="pointer-events-none absolute -left-32 top-12 h-72 w-72 rounded-full bg-[#F66E24]/10 blur-3xl"></div>
+            <div className="pointer-events-none absolute -bottom-32 right-0 h-96 w-96 rounded-full bg-[#d7a982]/20 blur-3xl"></div>
 
             {/* Top-Left Corner Dish (Full Image Visible) */}
-            <div className="hidden md:block absolute top-6 left-6 lg:top-8 lg:left-12 xl:left-20 pointer-events-none select-none z-0">
-              <div className="w-24 h-24 lg:w-32 lg:h-32 xl:w-40 xl:h-40 rounded-3xl overflow-hidden border-4 border-white shadow-xl -rotate-6 bg-white p-1.5 flex items-center justify-center">
+            <div className="food-float food-float--one pointer-events-none absolute left-0 top-10 z-0 hidden select-none sm:block lg:left-8 lg:top-12 xl:left-16">
+              <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-xl sm:h-16 sm:w-16 md:h-20 md:w-20 lg:h-28 lg:w-28 xl:h-36 xl:w-36">
                 <img
                   src="/images/rice-and-curry.jpg"
                   alt="Authentic Sri Lankan Rice and Curry"
-                  className="w-full h-full object-contain object-center rounded-2xl"
+                  className="h-full w-full rotate-[-5deg] rounded-xl object-contain object-center"
                 />
               </div>
             </div>
 
             {/* Bottom-Left Corner Dish (Full Image Visible) */}
-            <div className="hidden md:block absolute bottom-6 left-6 lg:bottom-8 lg:left-12 xl:left-20 pointer-events-none select-none z-0">
+            <div className="food-float food-float--two pointer-events-none absolute bottom-10 left-0 z-0 hidden select-none sm:block lg:bottom-12 lg:left-8 xl:left-16">
               <div className="flex items-end space-x-3">
-                <div className="w-28 h-28 lg:w-36 lg:h-36 xl:w-44 xl:h-44 rounded-3xl overflow-hidden border-4 border-white shadow-xl rotate-6 bg-white p-1.5 flex items-center justify-center">
+                <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-xl sm:h-20 sm:w-20 md:h-24 md:w-24 lg:h-32 lg:w-32 xl:h-40 xl:w-40">
                   <img
                     src="/images/samosa.jpg"
                     alt="Crispy Golden Samosa"
-                    className="w-full h-full object-contain object-center rounded-2xl"
+                    className="h-full w-full rotate-[5deg] rounded-xl object-contain object-center"
                   />
                 </div>
-                <div className="hidden xl:block w-24 h-24 rounded-2xl overflow-hidden border-4 border-white shadow-lg -rotate-6 mb-2 bg-white p-1 flex items-center justify-center">
+                <div className="mb-2 hidden h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg xl:flex">
                   <img
                     src="/images/pol_roti.jpg"
                     alt="Traditional Pol Roti"
-                    className="w-full h-full object-contain object-center rounded-xl"
+                    className="h-full w-full rotate-[-5deg] rounded-xl object-contain object-center"
                   />
                 </div>
               </div>
             </div>
 
             {/* Top-Right Corner Dish (Full Image Visible) */}
-            <div className="hidden md:block absolute top-6 right-6 lg:top-8 lg:right-12 xl:right-20 pointer-events-none select-none z-0">
-              <div className="w-24 h-24 lg:w-32 lg:h-32 xl:w-40 xl:h-40 rounded-3xl overflow-hidden border-4 border-white shadow-xl rotate-6 bg-white p-1.5 flex items-center justify-center">
+            <div className="food-float food-float--three pointer-events-none absolute right-0 top-10 z-0 hidden select-none sm:block lg:right-8 lg:top-12 xl:right-16">
+              <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-xl sm:h-16 sm:w-16 md:h-20 md:w-20 lg:h-28 lg:w-28 xl:h-36 xl:w-36">
                 <img
                   src="/images/pol_roti.jpg"
                   alt="Freshly Made Pol Roti"
-                  className="w-full h-full object-contain object-center rounded-2xl"
+                  className="h-full w-full rotate-[5deg] rounded-xl object-contain object-center"
                 />
               </div>
             </div>
 
             {/* Bottom-Right Corner Dish (Full Image Visible) */}
-            <div className="hidden md:block absolute bottom-6 right-6 lg:bottom-8 lg:right-12 xl:right-20 pointer-events-none select-none z-0">
+            <div className="food-float food-float--four pointer-events-none absolute bottom-10 right-0 z-0 hidden select-none sm:block lg:bottom-12 lg:right-8 xl:right-16">
               <div className="flex items-end space-x-3">
-                <div className="hidden xl:block w-24 h-24 rounded-2xl overflow-hidden border-4 border-white shadow-lg rotate-6 mb-2 bg-white p-1 flex items-center justify-center">
+                <div className="mb-2 hidden h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg xl:flex">
                   <img
                     src="/images/pot_biriyani.jpg"
                     alt="Clay Pot Biriyani"
-                    className="w-full h-full object-contain object-center rounded-xl"
+                    className="h-full w-full rotate-[5deg] rounded-xl object-contain object-center"
                   />
                 </div>
-                <div className="w-28 h-28 lg:w-36 lg:h-36 xl:w-44 xl:h-44 rounded-3xl overflow-hidden border-4 border-white shadow-xl -rotate-6 bg-white p-1.5 flex items-center justify-center">
+                <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-xl sm:h-20 sm:w-20 md:h-24 md:w-24 lg:h-32 lg:w-32 xl:h-40 xl:w-40">
                   <img
                     src="/images/muffins.jpg"
                     alt="Freshly Baked Muffins"
-                    className="w-full h-full object-contain object-center rounded-2xl"
+                    className="h-full w-full rotate-[-5deg] rounded-xl object-contain object-center"
                   />
                 </div>
               </div>
             </div>
 
             {/* Centered Hero Content */}
-            <div className="max-w-lg lg:max-w-2xl xl:max-w-3xl mx-auto text-center relative z-10 w-full">
-              <div className="inline-flex items-center space-x-2 bg-gray-950/10 backdrop-blur-xs border border-gray-950/15 px-3.5 py-1.5 rounded-full mb-4">
+            <div className="relative z-10 mx-auto w-full max-w-2xl text-center">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#6e503e]/15 bg-white/70 px-3.5 py-1.5 shadow-sm backdrop-blur-sm">
                 <img
                   src="/logo.jpg"
                   alt="Atukorala Bakers Emblem"
-                  className="w-5 h-5 rounded-full object-contain bg-white border border-white"
+                  className="h-5 w-5 rounded-full border border-white bg-white object-contain"
                 />
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-950">
-                  Atukorala Bakery &amp; Restaurant • Est. 1926
+                <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#70452f] sm:text-[11px]">
+                  Kegalle Main Branch <span className="px-1 text-[#F66E24]">·</span> Est. 1926
                 </span>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-gray-950 leading-[1.12] mb-3">
-                Bakery &amp; Meal Delivery in Kegalle
+              <h1 className="mb-4 font-serif text-4xl font-semibold leading-[1.02] tracking-[-0.045em] text-[#1A1412] sm:text-5xl lg:text-7xl">
+                A little taste of <span className="text-[#C85A20]">home.</span>
               </h1>
-              <p className="text-gray-900/85 text-xs sm:text-sm lg:text-base font-medium max-w-xl mx-auto leading-relaxed mb-7">
-                Order freshly baked short eats, hot rice &amp; curry, celebration cakes, and chilled beverages delivered fast across Kegalle District.
+              <p className="mx-auto mb-7 max-w-xl text-sm leading-relaxed text-[#65564d] sm:text-base">
+                Heritage bakes, warm meals and little treats, made fresh and delivered across Kegalle.
               </p>
 
               <form
@@ -452,15 +498,15 @@ export default function App() {
                   e.preventDefault();
                   scrollToMenu();
                 }}
-                className="bg-white rounded-2xl p-2 shadow-xl border border-black/10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 max-w-2xl mx-auto"
+                className="mx-auto flex max-w-2xl flex-col items-stretch gap-2 rounded-2xl border border-[#e8d9cb] bg-white/95 p-2 shadow-[0_18px_55px_-24px_rgba(74,45,28,0.35)] sm:flex-row sm:items-center"
               >
-                <div className="flex items-center bg-gray-50 sm:bg-transparent border border-gray-200 sm:border-0 sm:border-r sm:border-gray-200 rounded-xl sm:rounded-none px-3 py-2.5 sm:py-1.5 sm:pr-3 shrink-0">
-                  <MapPin className="w-4 h-4 text-[#F06225] mr-2 shrink-0" />
+                <div className="flex shrink-0 items-center rounded-xl border border-[#eee4da] bg-[#FBF8F3] px-3 py-2.5 sm:border-0 sm:border-r sm:border-[#eee4da] sm:bg-transparent sm:py-1.5 sm:pr-3 sm:rounded-none">
+                  <MapPin className="mr-2 h-4 w-4 shrink-0 text-[#F66E24]" />
                   <select
                     value={selectedZone}
                     onChange={(e) => setSelectedZone(e.target.value)}
                     aria-label="Select Kegalle delivery zone"
-                    className="bg-transparent text-xs font-bold text-gray-900 focus:outline-none cursor-pointer w-full sm:w-auto"
+                    className="w-full cursor-pointer bg-transparent text-xs font-bold text-[#1A1412] focus:outline-none sm:w-auto"
                   >
                     {Object.keys(deliveryFees).map(zone => (
                       <option key={zone} value={zone}>
@@ -470,37 +516,37 @@ export default function App() {
                   </select>
                 </div>
 
-                <div className="flex-1 flex items-center px-3 py-1 sm:py-0">
+                <div className="flex flex-1 items-center px-3 py-1 sm:py-0">
                   <input
                     type="text"
                     value={custAddress}
                     onChange={(e) => setCustAddress(e.target.value)}
                     placeholder="Enter your delivery address in Kegalle..."
-                    className="w-full text-xs sm:text-sm text-gray-800 placeholder-gray-400 focus:outline-none bg-transparent py-1.5"
+                    className="w-full bg-transparent py-1.5 text-sm text-[#1A1412] placeholder-[#9a8b7f] focus:outline-none"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="bg-gray-950 hover:bg-gray-800 text-white font-extrabold text-xs tracking-wider uppercase px-6 py-3 rounded-xl shadow-sm transition-all active:scale-95 flex items-center justify-center space-x-2 shrink-0 cursor-pointer"
+                  className="flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1A1412] px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition hover:bg-[#3b2b24] active:scale-[0.98]"
                 >
                   <span>FIND FOOD</span>
-                  <ArrowRight className="w-4 h-4 text-[#F7D31E]" />
+                  <ArrowRight className="h-4 w-4 text-[#F6b883]" />
                 </button>
               </form>
 
-              <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-2.5 bg-white/85 backdrop-blur-xs px-4 py-1.5 rounded-full border border-black/10 shadow-xs">
+              <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-[#e8d9cb] bg-white/75 px-4 py-2 shadow-sm backdrop-blur-sm">
                 <KegalleExpressBikeAnimation size={32} />
-                <span className="text-[11px] font-bold text-gray-950">
+                <span className="text-[11px] font-bold text-[#1A1412]">
                   Kegalle Express Delivery
                 </span>
-                <span className="text-gray-400 hidden sm:inline">•</span>
-                <span className="text-[11px] font-semibold text-gray-800">
-                  Daily: 6.00 AM – 9.00 PM
+                <span className="hidden text-[#b8a89b] sm:inline">•</span>
+                <span className="text-[11px] font-semibold text-[#65564d]">
+                  Daily 6:00 AM – 9:00 PM
                 </span>
               </div>
 
-              <div className="flex md:hidden items-center justify-center gap-2.5 mt-6">
+              <div className="mt-6 flex items-center justify-center gap-2.5 sm:hidden">
                 {[
                   { src: '/images/rice-and-curry.jpg', alt: 'Rice And Curry' },
                   { src: '/images/samosa.jpg', alt: 'Samosa' },
@@ -511,7 +557,7 @@ export default function App() {
                     key={thumb.src}
                     src={thumb.src}
                     alt={thumb.alt}
-                    className="w-14 h-14 rounded-2xl object-contain bg-white p-0.5 border-2 border-white shadow-md"
+                    className="h-14 w-14 rounded-2xl border-2 border-white bg-white p-0.5 object-contain shadow-md"
                   />
                 ))}
               </div>
@@ -520,6 +566,19 @@ export default function App() {
 
           {/* Menu Catalog & Category Filter */}
           <div id="menu-catalog" ref={menuSectionRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 scroll-mt-16">
+            <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#A65A32]">
+                  From our bakery &amp; kitchen
+                </p>
+                <h2 className="font-serif text-3xl font-semibold tracking-tight text-[#1A1412] sm:text-4xl">
+                  Fresh, every day.
+                </h2>
+              </div>
+              <p className="max-w-sm text-xs leading-relaxed text-[#77695f] sm:text-right">
+                Familiar favorites, baked and prepared with care in the heart of Kegalle.
+              </p>
+            </div>
             <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-10">
               <div className="relative flex-1 w-full">
                 <Search className="absolute left-3.5 top-3 text-gray-400 w-4 h-4" />
@@ -528,7 +587,7 @@ export default function App() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search rice, kottu, short eats, cakes..."
-                  className="w-full pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#F06225] text-xs shadow-2xs"
+                  className="w-full pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#F66E24] text-xs shadow-2xs"
                 />
               </div>
 
@@ -539,7 +598,7 @@ export default function App() {
                     key={cat}
                     onClick={() => setActiveCategory(cat)}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${activeCategory === cat
-                      ? 'bg-[#F06225] text-white shadow-xs'
+                      ? 'bg-[#F66E24] text-white shadow-xs'
                       : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
                       }`}
                   >
@@ -561,31 +620,31 @@ export default function App() {
                     setSearchQuery('');
                     setActiveCategory('all');
                   }}
-                  className="bg-[#F06225] hover:bg-[#D64E12] text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
+                  className="bg-[#F66E24] hover:bg-[#D95817] text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
                 >
                   Show All Items
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-12 lg:gap-x-14 lg:gap-y-14">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 lg:gap-7">
                 {filteredMenu.map(item => (
                   <div
                     key={item.id}
-                    className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group h-full"
+                    className="group flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[#eee2d5] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
                   >
                     <div className="flex flex-col flex-1">
-                      <div className="relative w-full aspect-[4/3] overflow-hidden bg-amber-50/60 border-b border-gray-100 p-2 flex items-center justify-center shrink-0">
+                      <div className="relative flex aspect-[4/3] w-full shrink-0 items-center justify-center overflow-hidden border-b border-[#f0e5da] bg-[#F8F1E8] p-3">
                         <img
                           src={item.image}
                           alt={item.name}
                           loading="lazy"
-                          className="max-w-full max-h-full w-auto h-auto object-contain object-center group-hover:scale-105 transition-transform duration-500 block rounded-lg"
+                          className="block h-full max-h-full w-full max-w-full rounded-lg object-contain object-center transition-transform duration-500 group-hover:scale-105"
                           onError={(e) => {
                             e.currentTarget.onerror = null;
                             e.currentTarget.src = '/logo.jpg';
                           }}
                         />
-                        <span className="absolute top-2.5 right-2.5 bg-white/95 backdrop-blur-xs text-[#F06225] border border-orange-200/60 text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-xs tracking-wide">
+                        <span className="absolute right-2.5 top-2.5 rounded-full border border-[#f1d3bd] bg-white/95 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[#9e4b20] shadow-sm backdrop-blur-sm">
                           {item.category}
                         </span>
                       </div>
@@ -601,12 +660,12 @@ export default function App() {
                         </div>
 
                         <div className="pt-3 flex items-center justify-between mt-auto border-t border-gray-50">
-                          <span className="text-sm font-bold text-[#F06225]">
+                          <span className="text-sm font-bold text-[#F66E24]">
                             Rs. {item.price.toLocaleString()}
                           </span>
                           <button
                             onClick={() => addToCart(item)}
-                            className="bg-[#F06225] hover:bg-[#D64E12] text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition-all active:scale-95 cursor-pointer"
+                            className="bg-[#F66E24] hover:bg-[#D95817] text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition-all active:scale-95 cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Add</span>
@@ -634,19 +693,19 @@ export default function App() {
               onClick={fetchOrders}
               className="bg-white hover:bg-gray-100 border border-gray-300 text-gray-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-[#F06225]" />
+              <RefreshCw className="w-3.5 h-3.5 text-[#F66E24]" />
               <span>Refresh Orders</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 mb-6">
             <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs">
               <p className="text-xs text-gray-500 font-medium">Total Incoming Orders</p>
               <h3 className="text-2xl font-bold text-gray-900 mt-1">{orders.length}</h3>
             </div>
             <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs">
               <p className="text-xs text-orange-600 font-medium">Pending Processing</p>
-              <h3 className="text-2xl font-bold text-[#F06225] mt-1">
+              <h3 className="text-2xl font-bold text-[#F66E24] mt-1">
                 {orders.filter(o => o.status === 'Pending').length}
               </h3>
             </div>
@@ -672,7 +731,7 @@ export default function App() {
                   key={status}
                   onClick={() => setAdminStatusFilter(status)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${adminStatusFilter === status
-                    ? 'bg-[#F06225] text-white shadow-xs'
+                    ? 'bg-[#F66E24] text-white shadow-xs'
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                     }`}
                 >
@@ -687,7 +746,7 @@ export default function App() {
                 value={adminSearch}
                 onChange={(e) => setAdminSearch(e.target.value)}
                 placeholder="Search orders..."
-                className="w-full px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#F06225]"
+                className="w-full px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#F66E24]"
               />
             </div>
           </div>
@@ -698,7 +757,7 @@ export default function App() {
               Live Order Queue
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full min-w-[760px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="bg-gray-50/50 border-b border-gray-200 text-gray-500 font-semibold text-[11px]">
                     <th className="p-3">ID & Time</th>
@@ -719,7 +778,7 @@ export default function App() {
                   ) : (
                     filteredAdminOrders.map(order => (
                       <tr key={order.id} className="hover:bg-gray-50">
-                        <td className="p-3 font-bold text-[#F06225]">
+                        <td className="p-3 font-bold text-[#F66E24]">
                           {order.id}
                           <div className="text-[10px] text-gray-400 font-normal">{order.time}</div>
                         </td>
@@ -777,35 +836,106 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 py-8 flex-1 w-full">
           <LiveTrackingMap
             orders={orders}
+            ordersError={ordersError}
             activeOrderId={activeTrackingOrderId}
+            locations={locations}
+            locationsError={locationsError}
+            onRetryOrders={fetchOrders}
+            onRetryLocations={fetchLocations}
             onSelectOrder={(id) => setActiveTrackingOrderId(id)}
+            onUpdateRiderLocation={updateRiderLocation}
           />
         </div>
       )}
 
+      {!isCartOpen && (
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e9dfd4] bg-[#FBF8F3]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(54,36,23,0.08)] backdrop-blur-lg lg:hidden"
+        >
+          <div className="mx-auto grid max-w-lg grid-cols-4">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveView('customer');
+                setTimeout(scrollToMenu, 0);
+              }}
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold ${
+                activeView === 'customer' ? 'text-[#C85A20]' : 'text-[#77695f]'
+              }`}
+              aria-current={activeView === 'customer' ? 'page' : undefined}
+            >
+              <Store className="h-5 w-5" />
+              <span>Menu</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveView('customer');
+                setIsCartOpen(true);
+              }}
+              className="relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold text-[#77695f]"
+              aria-label={`Open cart, ${cart.reduce((sum, item) => sum + item.qty, 0)} items`}
+            >
+              <ShoppingCart className="h-5 w-5" />
+              <span>Cart</span>
+              {cart.length > 0 && (
+                <span className="absolute right-1/4 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F66E24] px-1 text-[9px] font-bold text-white">
+                  {cart.reduce((sum, item) => sum + item.qty, 0)}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('tracking')}
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold ${
+                activeView === 'tracking' ? 'text-[#C85A20]' : 'text-[#77695f]'
+              }`}
+              aria-current={activeView === 'tracking' ? 'page' : undefined}
+            >
+              <Map className="h-5 w-5" />
+              <span>Live map</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('admin')}
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold ${
+                activeView === 'admin' ? 'text-[#C85A20]' : 'text-[#77695f]'
+              }`}
+              aria-current={activeView === 'admin' ? 'page' : undefined}
+            >
+              <ShieldCheck className="h-5 w-5" />
+              <span>Admin</span>
+            </button>
+          </div>
+        </nav>
+      )}
+
       {/* 5. CART DRAWER & WHATSAPP CHECKOUT (ABOVE AI AGENT) */}
       {isCartOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden">
+        <div className="fixed inset-0 z-[70] overflow-hidden">
           <div
             className="absolute inset-0 bg-black/40 backdrop-blur-xs"
             onClick={() => setIsCartOpen(false)}
           />
-          <div className="absolute inset-y-0 right-0 max-w-full flex pl-10">
-            <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col max-h-screen">
-              <div className="p-4 bg-[#F06225] text-white flex items-center justify-between shrink-0">
-                <div className="flex items-center space-x-2">
-                  <ShoppingCart className="w-4 h-4" />
+          <div className="absolute inset-x-0 bottom-0 top-[env(safe-area-inset-top)] md:inset-y-0 md:left-auto md:right-0 md:w-full md:max-w-md">
+            <div className="flex h-full w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl md:rounded-none">
+              <div className="flex shrink-0 items-center justify-between bg-[#F66E24] p-4 text-white">
+                <div className="flex items-center gap-2">
+                  <ShoppingCart className="h-4 w-4" />
                   <h2 className="text-sm font-bold">Your Order Cart</h2>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setIsCartOpen(false)}
-                  className="text-white text-lg font-bold cursor-pointer px-1"
+                  aria-label="Close cart"
+                  className="cursor-pointer rounded-lg px-2 py-1 text-lg font-bold text-white hover:bg-white/15"
                 >
                   &times;
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 space-y-3 divide-y divide-gray-50 text-xs">
+              <div className={`min-h-0 overflow-y-auto p-4 text-xs ${cart.length > 0 ? 'max-h-[24vh] shrink-0 divide-y divide-gray-100' : 'flex-1'}`}>
                 {cart.length === 0 ? (
                   <div className="text-center py-10 text-gray-400">
                     <p>Your cart is empty.</p>
@@ -825,7 +955,7 @@ export default function App() {
                         />
                         <div className="min-w-0">
                           <h4 className="font-bold text-gray-800 truncate">{item.name}</h4>
-                          <span className="text-[11px] text-[#F06225] font-semibold">
+                          <span className="text-[11px] text-[#F66E24] font-semibold">
                             Rs. {item.price} x {item.qty}
                           </span>
                         </div>
@@ -857,8 +987,9 @@ export default function App() {
               </div>
 
               {cart.length > 0 && (
-                <div className="p-4 pb-6 bg-gray-50 border-t border-gray-200 space-y-2.5 text-xs shrink-0 overflow-y-auto max-h-[58vh]">
-                  <div className="space-y-1">
+                <>
+                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto border-t border-[#eee4da] bg-[#FBF8F3] p-4 text-xs">
+                    <div className="space-y-1">
                     <div className="flex justify-between text-gray-600">
                       <span>Subtotal</span>
                       <span className="font-semibold text-gray-900">Rs. {subtotal.toLocaleString()}</span>
@@ -869,51 +1000,62 @@ export default function App() {
                     </div>
                     <div className="flex justify-between text-sm font-bold text-gray-900 pt-1.5 border-t border-gray-200">
                       <span>Total</span>
-                      <span className="text-[#F06225]">Rs. {totalAmount.toLocaleString()}</span>
+                      <span className="text-[#F66E24]">Rs. {totalAmount.toLocaleString()}</span>
                     </div>
                   </div>
 
-                  <div className="space-y-2 pt-1">
+                    <div className="space-y-2 pt-1">
                     <input
                       type="text"
                       value={custName}
                       onChange={(e) => setCustName(e.target.value)}
                       placeholder="Your Full Name"
-                      className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#F06225]"
+                      aria-label="Your full name"
+                      className="w-full rounded-lg border border-[#e4d8cc] bg-white px-3 py-2 text-[#1A1412] focus:outline-none focus:ring-2 focus:ring-[#F66E24]/30"
                     />
                     <input
                       type="text"
                       value={custPhone}
                       onChange={(e) => setCustPhone(e.target.value)}
                       placeholder="Phone Number (e.g., 0771234567)"
-                      className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#F06225]"
+                      aria-label="Phone number"
+                      className="w-full rounded-lg border border-[#e4d8cc] bg-white px-3 py-2 text-[#1A1412] focus:outline-none focus:ring-2 focus:ring-[#F66E24]/30"
                     />
                     <textarea
                       value={custAddress}
                       onChange={(e) => setCustAddress(e.target.value)}
                       placeholder="Delivery Address in Kegalle District"
                       rows="2"
-                      className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#F06225]"
+                      aria-label="Delivery address"
+                      className="w-full rounded-lg border border-[#e4d8cc] bg-white px-3 py-2 text-[#1A1412] focus:outline-none focus:ring-2 focus:ring-[#F66E24]/30"
+                    />
+                    <DeliveryLocationPicker
+                      locations={locations}
+                      locationsError={locationsError}
+                      zone={selectedZone}
+                      value={selectedDestination}
+                      onChange={setSelectedDestination}
                     />
                   </div>
+                  </div>
 
-                  <div className="space-y-1.5 pt-1">
+                  <div className="grid shrink-0 gap-2 border-t border-[#e9dfd4] bg-white px-4 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(54,36,23,0.07)] md:pb-4">
                     <button
-                      onClick={() => handlePlaceOrder(false)}
-                      className="w-full bg-[#F06225] hover:bg-[#D64E12] text-white py-2.5 rounded-xl font-bold shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
+                      onClick={handlePlaceOrder}
+                      className="flex w-full cursor-pointer items-center justify-center rounded-xl bg-[#F66E24] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#D95817]"
                     >
                       <span>Confirm & Place Order</span>
                     </button>
 
                     <button
-                      onClick={() => handlePlaceOrder(true)}
-                      className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-xl font-semibold shadow-xs flex items-center justify-center space-x-1.5 text-xs cursor-pointer"
+                      onClick={handlePlaceOrder}
+                      className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#bfe2cb] bg-[#eff8f1] py-2.5 text-xs font-semibold text-[#176b3a] transition hover:bg-[#e2f2e6]"
                     >
-                      <MessageCircle className="w-3.5 h-3.5" />
+                      <MessageCircle className="h-3.5 w-3.5" />
                       <span>Order via WhatsApp</span>
                     </button>
                   </div>
-                </div>
+                </>
               )}
             </div>
           </div>

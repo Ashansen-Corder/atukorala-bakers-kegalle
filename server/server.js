@@ -29,6 +29,20 @@ async function connectDB() {
   if (!uri) {
     const error = new Error('MONGODB_URI is not configured.');
     error.status = 503;
+    error.code = 'MONGODB_URI_MISSING';
+    throw error;
+  }
+
+  let parsedUri;
+  try {
+    parsedUri = new URL(uri);
+  } catch {
+    parsedUri = null;
+  }
+  if (!parsedUri || !['mongodb:', 'mongodb+srv:'].includes(parsedUri.protocol) || !parsedUri.hostname) {
+    const error = new Error('MONGODB_URI must be a valid mongodb:// or mongodb+srv:// connection string.');
+    error.status = 503;
+    error.code = 'MONGODB_URI_INVALID';
     throw error;
   }
 
@@ -66,7 +80,7 @@ const deliveryFees = {
   "Kegalle Suburbs": 250
 };
 
-// Zone Coordinates for GPS Routing Simulation
+// Delivery-zone centers are approximate pin defaults, not customer addresses.
 const zoneCoordinates = {
   "Kegalle Town": { lat: 7.2535, lng: 80.3465 },
   "Mawanella": { lat: 7.2520, lng: 80.4460 },
@@ -79,8 +93,8 @@ const BAKERY_LOCATION = {
   name: "Atukorala Bakery & Restaurant",
   branch: "Main Branch - Kegalle Town",
   address: "Main Street, Kegalle, Sabaragamuwa Province, Sri Lanka",
-  lat: 7.2525,
-  lng: 80.3423,
+  lat: 7.25327,
+  lng: 80.34393,
   established: 1926,
   hours: "6.00 AM - 9.00 PM Daily",
   phone: "+94 35 222 2345",
@@ -93,6 +107,11 @@ const orderItemSchema = new mongoose.Schema({
   category: String,
   price: { type: Number, required: true, min: 0 },
   qty: { type: Number, required: true, min: 1 }
+}, { _id: false });
+
+const coordinateSchema = new mongoose.Schema({
+  lat: { type: Number, required: true, min: -90, max: 90 },
+  lng: { type: Number, required: true, min: -180, max: 180 }
 }, { _id: false });
 
 const orderSchema = new mongoose.Schema({
@@ -111,10 +130,8 @@ const orderSchema = new mongoose.Schema({
     required: true,
     enum: ['Pending', 'Preparing', 'Out for Delivery', 'Delivered']
   },
-  riderLocation: {
-    lat: { type: Number, required: true },
-    lng: { type: Number, required: true }
-  }
+  destinationLocation: { type: coordinateSchema, required: false },
+  riderLocation: { type: coordinateSchema, required: true }
 }, { timestamps: true });
 
 const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);
@@ -124,6 +141,14 @@ function serializeOrder(order) {
     ? order.toObject()
     : order;
   return data;
+}
+
+function isValidCoordinate(coordinate) {
+  return coordinate &&
+    Number.isFinite(coordinate.lat) &&
+    coordinate.lat >= -90 && coordinate.lat <= 90 &&
+    Number.isFinite(coordinate.lng) &&
+    coordinate.lng >= -180 && coordinate.lng <= 180;
 }
 
 // =========================================================================
@@ -323,23 +348,28 @@ app.get('/api/menu', (req, res) => {
   res.json(menuItemsData);
 });
 
+app.get('/api/locations', (req, res) => {
+  res.json({ bakery: BAKERY_LOCATION, zones: zoneCoordinates });
+});
+
 app.get('/api/orders', asyncHandler(async (req, res) => {
   await connectDB();
   const orders = await Order.find().sort({ createdAt: -1 }).lean();
-  res.json(orders.map(serializeOrder));
+  return res.json((orders || []).map(serializeOrder));
 }));
 
 app.post('/api/orders', asyncHandler(async (req, res) => {
   const payload = req.body || {};
-  const { name, phone, zone, address, items } = payload;
+  const { name, phone, zone, address, items, destinationLocation } = payload;
   if (
     typeof name !== 'string' || !name.trim() ||
     typeof phone !== 'string' || !phone.trim() ||
     typeof address !== 'string' || !address.trim() ||
     !Object.prototype.hasOwnProperty.call(deliveryFees, zone) ||
+    !isValidCoordinate(destinationLocation) ||
     !Array.isArray(items) || items.length === 0
   ) {
-    return res.status(400).json({ error: 'Please provide customer details, a valid delivery zone, and at least one item.' });
+    return res.status(400).json({ error: 'Please provide customer details, a valid delivery zone and delivery pin, and at least one item.' });
   }
 
   const validItems = items.every(item =>
@@ -372,7 +402,14 @@ app.post('/api/orders', asyncHandler(async (req, res) => {
     deliveryFee,
     total: subtotal + deliveryFee,
     status: 'Pending',
-    riderLocation: zoneCoordinates[zone]
+    destinationLocation: {
+      lat: Number(destinationLocation.lat),
+      lng: Number(destinationLocation.lng)
+    },
+    riderLocation: {
+      lat: BAKERY_LOCATION.lat,
+      lng: BAKERY_LOCATION.lng
+    }
   };
 
   await connectDB();
@@ -384,6 +421,10 @@ app.post('/api/orders', asyncHandler(async (req, res) => {
 }));
 
 app.patch('/api/orders/:id/status', asyncHandler(async (req, res) => {
+  const orderId = req.params.id.trim();
+  if (!orderId || orderId.length > 128) {
+    return res.status(400).json({ error: 'Please provide a valid order ID.' });
+  }
   const { status } = req.body || {};
   const allowedStatuses = ['Pending', 'Preparing', 'Out for Delivery', 'Delivered'];
   if (!allowedStatuses.includes(status)) {
@@ -391,21 +432,41 @@ app.patch('/api/orders/:id/status', asyncHandler(async (req, res) => {
   }
 
   await connectDB();
-  const order = await Order.findOne({ id: req.params.id });
+  const order = await Order.findOne({ id: orderId });
   if (!order) {
     return res.status(404).json({ error: 'Order not found.' });
   }
 
   order.status = status;
-  if (status === 'Out for Delivery') {
-    order.riderLocation = zoneCoordinates[order.zone] || {
-      lat: BAKERY_LOCATION.lat,
-      lng: BAKERY_LOCATION.lng
-    };
-  }
-
   await order.save();
   return res.json({ message: 'Order status updated successfully.', order: serializeOrder(order) });
+}));
+
+app.patch('/api/orders/:id/location', asyncHandler(async (req, res) => {
+  const orderId = req.params.id.trim();
+  if (!orderId || orderId.length > 128) {
+    return res.status(400).json({ error: 'Please provide a valid order ID.' });
+  }
+  const { riderLocation } = req.body || {};
+  if (!isValidCoordinate(riderLocation)) {
+    return res.status(400).json({ error: 'Please provide a valid rider location with latitude and longitude.' });
+  }
+
+  await connectDB();
+  const order = await Order.findOne({ id: orderId });
+  if (!order) {
+    return res.status(404).json({ error: 'Order not found.' });
+  }
+  if (order.status !== 'Out for Delivery') {
+    return res.status(409).json({ error: 'Rider GPS can only be updated for an order that is out for delivery.' });
+  }
+
+  order.riderLocation = {
+    lat: Number(riderLocation.lat),
+    lng: Number(riderLocation.lng)
+  };
+  await order.save();
+  return res.json({ message: 'Rider location updated successfully.', order: serializeOrder(order) });
 }));
 
 app.post('/api/chat', (req, res) => {
@@ -429,7 +490,12 @@ app.use((err, req, res, _next) => {
   }
   if (err.status === 503 || err.name?.startsWith('Mongo') || err.name?.startsWith('Mongoose')) {
     console.error('Database request failed:', err);
-    return res.status(503).json({ error: 'Order storage is currently unavailable. Please try again shortly.' });
+    const message = err.code === 'MONGODB_URI_MISSING'
+      ? 'MONGODB_URI is not configured on the server.'
+      : err.code === 'MONGODB_URI_INVALID' || err.name === 'MongoParseError'
+        ? 'MONGODB_URI is invalid. Check the MongoDB connection string format.'
+        : 'MongoDB Atlas is unavailable. Check the server connection and Atlas network access, then try again.';
+    return res.status(503).json({ error: message });
   }
   console.error('Unhandled API error:', err);
   return res.status(500).json({ error: 'Internal server error.' });

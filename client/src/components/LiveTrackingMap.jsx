@@ -1,269 +1,464 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { MapPin, Navigation, Phone, CheckCircle2, Clock, ShieldCheck, ChevronRight } from 'lucide-react';
+import { Clock, LocateFixed, MapPin, Navigation, Phone, RotateCcw } from 'lucide-react';
 
-const ZONE_COORDS = {
-  "Kegalle Town": { lat: 7.2535, lng: 80.3465, eta: "15 mins" },
-  "Mawanella": { lat: 7.2520, lng: 80.4460, eta: "30 mins" },
-  "Rambukkana": { lat: 7.3225, lng: 80.3950, eta: "25 mins" },
-  "Warakapola": { lat: 7.2250, lng: 80.2010, eta: "40 mins" },
-  "Kegalle Suburbs": { lat: 7.2650, lng: 80.3620, eta: "20 mins" }
+const FALLBACK_LOCATIONS = {
+  bakery: {
+    name: 'Atukorala Bakery & Restaurant',
+    branch: 'Main Branch - Kegalle Town',
+    address: 'Main Street, Kegalle, Sabaragamuwa Province, Sri Lanka',
+    lat: 7.25327,
+    lng: 80.34393
+  },
+  zones: {
+    'Kegalle Town': { lat: 7.2535, lng: 80.3465 },
+    Mawanella: { lat: 7.252, lng: 80.446 },
+    Rambukkana: { lat: 7.3225, lng: 80.395 },
+    Warakapola: { lat: 7.225, lng: 80.201 },
+    'Kegalle Suburbs': { lat: 7.265, lng: 80.362 }
+  }
 };
 
-const BAKERY_COORDS = [7.2525, 80.3423]; // Main Street, Kegalle
+function isCoordinate(location) {
+  return location &&
+    Number.isFinite(location.lat) && location.lat >= -90 && location.lat <= 90 &&
+    Number.isFinite(location.lng) && location.lng >= -180 && location.lng <= 180;
+}
 
-export default function LiveTrackingMap({ orders = [], activeOrderId, onSelectOrder }) {
+function toLeafletLatLng(location) {
+  return [location.lat, location.lng];
+}
+
+function createPopup(title, details = []) {
+  const content = document.createElement('div');
+  content.style.fontSize = '12px';
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  content.appendChild(heading);
+  details.forEach(detail => {
+    const row = document.createElement('div');
+    row.textContent = detail;
+    content.appendChild(row);
+  });
+  return content;
+}
+
+function distanceInKm(start, end) {
+  const radians = degrees => degrees * Math.PI / 180;
+  const latDelta = radians(end.lat - start.lat);
+  const lngDelta = radians(end.lng - start.lng);
+  const value = Math.sin(latDelta / 2) ** 2 +
+    Math.cos(radians(start.lat)) * Math.cos(radians(end.lat)) *
+    Math.sin(lngDelta / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+}
+
+function routeSummary(distanceKm, durationSeconds) {
+  return {
+    distanceKm,
+    durationMinutes: Math.max(1, Math.ceil(durationSeconds / 60))
+  };
+}
+
+function fitMapToRoute(map, points) {
+  const validPoints = points.filter(isCoordinate);
+  if (!map || !validPoints.length) return;
+
+  map.invalidateSize();
+  if (!map.getSize().x || !map.getSize().y) return;
+  const bounds = L.latLngBounds(validPoints.map(toLeafletLatLng));
+  if (bounds.isValid()) {
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+  }
+}
+
+export default function LiveTrackingMap({
+  orders = [],
+  ordersError,
+  activeOrderId,
+  locations,
+  locationsError,
+  onRetryOrders,
+  onRetryLocations,
+  onSelectOrder,
+  onUpdateRiderLocation
+}) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const riderMarkerRef = useRef(null);
   const routeLineRef = useRef(null);
   const customerMarkerRef = useRef(null);
-  const animationFrameRef = useRef(null);
+  const bakeryMarkerRef = useRef(null);
+  const routeCoordinatesRef = useRef([]);
+  const [routeInfo, setRouteInfo] = useState(null);
+  const [routeError, setRouteError] = useState(null);
+  const [routeRetryCount, setRouteRetryCount] = useState(0);
+  const [gpsUpdating, setGpsUpdating] = useState(false);
+  const [gpsError, setGpsError] = useState('');
 
-  // Selected order to track
-  const selectedOrder = orders.find(o => o.id === activeOrderId) || orders[0] || null;
-  const [riderProgress, setRiderProgress] = useState(0.45); // 0 to 1
+  const mapLocations = locations || FALLBACK_LOCATIONS;
+  const selectedOrder = orders.find(order => order.id === activeOrderId) || orders[0] || null;
 
-  // Initialize Map
   useEffect(() => {
-    if (!mapContainerRef.current) return;
-
-    if (!mapInstanceRef.current) {
-      const map = L.map(mapContainerRef.current).setView(BAKERY_COORDS, 13);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
-
-      // Bakery Flagship Marker
-      const bakeryIcon = L.divIcon({
-        className: 'custom-bakery-icon',
-        html: `
-          <div style="background-color:#F06225; color:white; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:3px solid white; box-shadow:0 3px 8px rgba(0,0,0,0.3); font-size:16px;">
-            🥖
-          </div>
-        `,
-        iconSize: [36, 36],
-        iconAnchor: [18, 18]
-      });
-
-      L.marker(BAKERY_COORDS, { icon: bakeryIcon })
-        .addTo(map)
-        .bindPopup(`
-          <div style="font-size:12px; font-family:sans-serif;">
-            <b style="color:#F06225;">Atukorala Bakery & Restaurant</b><br>
-            Main Branch (Est. 1926)<br>
-            <span style="color:#666;">Main St, Kegalle</span>
-          </div>
-        `)
-        .openPopup();
-
-      mapInstanceRef.current = map;
+    if (!mapContainerRef.current || !isCoordinate(mapLocations.bakery) || mapInstanceRef.current) {
+      return undefined;
     }
 
-    setTimeout(() => {
-      mapInstanceRef.current?.invalidateSize();
-    }, 250);
-  }, []);
+    const map = L.map(mapContainerRef.current).setView(toLeafletLatLng(mapLocations.bakery), 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
 
-  // Update Route, Customer Marker & Live Animated Rider
+    const bakeryIcon = L.divIcon({
+      className: 'custom-bakery-icon',
+      html: '<div style="background:#F66E24;color:white;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid white;box-shadow:0 3px 8px #0005;font-size:16px">🥖</div>',
+      iconSize: [36, 36],
+      iconAnchor: [18, 18]
+    });
+    bakeryMarkerRef.current = L.marker(toLeafletLatLng(mapLocations.bakery), { icon: bakeryIcon })
+      .addTo(map)
+      .bindPopup(createPopup(mapLocations.bakery.name || 'Atukorala Bakers & Restaurant', [
+        mapLocations.bakery.branch || 'Main Branch - Kegalle Town',
+        mapLocations.bakery.address || ''
+      ]));
+    mapInstanceRef.current = map;
+
+    const resizeObserver = typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(() => map.invalidateSize());
+    const handleWindowResize = () => requestAnimationFrame(() => map.invalidateSize());
+    resizeObserver?.observe(mapContainerRef.current);
+    window.addEventListener('resize', handleWindowResize);
+    requestAnimationFrame(() => map.invalidateSize());
+
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', handleWindowResize);
+      map.remove();
+      mapInstanceRef.current = null;
+      bakeryMarkerRef.current = null;
+      customerMarkerRef.current = null;
+      riderMarkerRef.current = null;
+      routeLineRef.current = null;
+    };
+  }, [mapLocations]);
+
   useEffect(() => {
-    if (!mapInstanceRef.current || !selectedOrder) return;
     const map = mapInstanceRef.current;
+    if (!map || !isCoordinate(mapLocations.bakery)) return undefined;
 
-    const zoneData = ZONE_COORDS[selectedOrder.zone] || ZONE_COORDS["Kegalle Town"];
-    const destCoords = [zoneData.lat, zoneData.lng];
+    const zoneLocation = mapLocations.zones?.[selectedOrder?.zone];
+    const hasExactDestination = isCoordinate(selectedOrder?.destinationLocation);
+    const destination = hasExactDestination ? selectedOrder.destinationLocation : zoneLocation;
+    const hasRiderLocation = ['Out for Delivery', 'Delivered'].includes(selectedOrder?.status) &&
+      isCoordinate(selectedOrder?.riderLocation);
 
-    // Remove existing layers if any
-    if (customerMarkerRef.current) map.removeLayer(customerMarkerRef.current);
-    if (routeLineRef.current) map.removeLayer(routeLineRef.current);
-    if (riderMarkerRef.current) map.removeLayer(riderMarkerRef.current);
+    [customerMarkerRef, riderMarkerRef, routeLineRef].forEach(markerRef => {
+      if (markerRef.current) map.removeLayer(markerRef.current);
+      markerRef.current = null;
+    });
+    setRouteInfo(null);
+    setRouteError(null);
 
-    // Customer Destination Marker
+    if (!selectedOrder || !isCoordinate(destination)) {
+      routeCoordinatesRef.current = [mapLocations.bakery];
+      fitMapToRoute(map, routeCoordinatesRef.current);
+      return undefined;
+    }
+
     const customerIcon = L.divIcon({
       className: 'custom-dest-icon',
-      html: `
-        <div style="background-color:#16A34A; color:white; width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:3px solid white; box-shadow:0 3px 8px rgba(0,0,0,0.3); font-size:14px;">
-          🏠
-        </div>
-      `,
+      html: '<div style="background:#16A34A;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid white;box-shadow:0 3px 8px #0005;font-size:14px">🏠</div>',
       iconSize: [32, 32],
       iconAnchor: [16, 16]
     });
-
-    customerMarkerRef.current = L.marker(destCoords, { icon: customerIcon })
+    customerMarkerRef.current = L.marker(toLeafletLatLng(destination), { icon: customerIcon })
       .addTo(map)
-      .bindPopup(`
-        <div style="font-size:12px;">
-          <b>${selectedOrder.name}</b><br>
-          ${selectedOrder.address}<br>
-          <span style="color:#F06225; font-weight:bold;">${selectedOrder.zone}</span>
-        </div>
-      `);
+      .bindPopup(createPopup('Customer delivery pin', [
+        selectedOrder.name || '',
+        selectedOrder.address || '',
+        hasExactDestination ? 'Pinned delivery location' : `${selectedOrder.zone} zone center (approximate)`
+      ]));
 
-    // Route Polyline
-    const routePoints = [
-      BAKERY_COORDS,
-      // Intermediate highway coordinates along Kegalle roads
-      [
-        BAKERY_COORDS[0] + (destCoords[0] - BAKERY_COORDS[0]) * 0.35 + 0.002,
-        BAKERY_COORDS[1] + (destCoords[1] - BAKERY_COORDS[1]) * 0.35 - 0.001
-      ],
-      [
-        BAKERY_COORDS[0] + (destCoords[0] - BAKERY_COORDS[0]) * 0.7 - 0.001,
-        BAKERY_COORDS[1] + (destCoords[1] - BAKERY_COORDS[1]) * 0.7 + 0.002
-      ],
-      destCoords
-    ];
+    const routeStops = [mapLocations.bakery];
+    const riderIsAwayFromShop = hasRiderLocation &&
+      distanceInKm(mapLocations.bakery, selectedOrder.riderLocation) > 0.001;
+    if (riderIsAwayFromShop) routeStops.push(selectedOrder.riderLocation);
+    routeStops.push(destination);
+    routeCoordinatesRef.current = routeStops;
+    fitMapToRoute(map, routeStops);
 
-    routeLineRef.current = L.polyline(routePoints, {
-      color: '#1D4ED8',
-      weight: 4,
-      dashArray: '8, 8',
-      opacity: 0.8
-    }).addTo(map);
+    if (hasRiderLocation) {
+      const riderIcon = L.divIcon({
+        className: 'custom-rider-icon',
+        html: '<div style="background:#1D4ED8;color:white;padding:4px 8px;border-radius:16px;font-weight:bold;font-size:11px;box-shadow:0 4px 10px #0006;border:2px solid white;white-space:nowrap">🛵 Rider GPS</div>',
+        iconSize: [100, 30],
+        iconAnchor: [50, 15]
+      });
+      riderMarkerRef.current = L.marker(toLeafletLatLng(selectedOrder.riderLocation), { icon: riderIcon })
+        .addTo(map)
+        .bindPopup(createPopup('Rider GPS position', [
+          `Order ${selectedOrder.id}`,
+          `Status: ${selectedOrder.status}`
+        ]));
+    }
 
-    // Fit bounds to show both points nicely
-    const bounds = L.latLngBounds([BAKERY_COORDS, destCoords]);
-    map.fitBounds(bounds, { padding: [50, 50] });
-
-    // Animated Rider GPS Marker
-    const riderIcon = L.divIcon({
-      className: 'custom-rider-icon',
-      html: `
-        <div style="background:#1D4ED8; color:white; padding:4px 8px; border-radius:16px; font-weight:bold; font-size:11px; display:flex; align-items:center; gap:4px; box-shadow:0 4px 10px rgba(0,0,0,0.35); border:2px solid white; white-space:nowrap;">
-          <span>🛵</span>
-          <span>Rider Nuwan</span>
-        </div>
-      `,
-      iconSize: [100, 30],
-      iconAnchor: [50, 15]
-    });
-
-    let currentStep = selectedOrder.status === 'Delivered' ? 1.0 : selectedOrder.status === 'Pending' ? 0.05 : 0.5;
-
-    const computeRiderPos = (t) => {
-      // Linear interpolation along route
-      const lat = BAKERY_COORDS[0] + (destCoords[0] - BAKERY_COORDS[0]) * t;
-      const lng = BAKERY_COORDS[1] + (destCoords[1] - BAKERY_COORDS[1]) * t;
-      return [lat, lng];
+    const renderRoute = (points, source, distanceKm, durationSeconds) => {
+      if (routeLineRef.current) map.removeLayer(routeLineRef.current);
+      routeCoordinatesRef.current = points;
+      routeLineRef.current = L.polyline(points.map(toLeafletLatLng), {
+        color: '#1D4ED8',
+        weight: 5,
+        dashArray: source === 'road' ? undefined : '8, 8',
+        opacity: 0.85
+      }).addTo(map);
+      setRouteInfo({ ...routeSummary(distanceKm, durationSeconds), source, approximate: !hasExactDestination });
+      fitMapToRoute(map, points);
     };
 
-    riderMarkerRef.current = L.marker(computeRiderPos(currentStep), { icon: riderIcon })
-      .addTo(map)
-      .bindPopup(`
-        <div style="font-size:12px;">
-          <b>Kegalle Express Rider</b><br>
-          Delivering: <b>${selectedOrder.id}</b><br>
-          Status: <span style="color:#1D4ED8; font-weight:bold;">${selectedOrder.status}</span>
-        </div>
-      `);
+    const controller = new AbortController();
+    let isCancelled = false;
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 10000);
+    const routeUrl = `https://router.project-osrm.org/route/v1/driving/${routeStops
+      .map(location => `${location.lng},${location.lat}`)
+      .join(';')}?overview=full&geometries=geojson&steps=false`;
 
-    // Subtle continuous simulation loop if Out for Delivery
-    if (selectedOrder.status === 'Out for Delivery') {
-      let forward = true;
-      const interval = setInterval(() => {
-        if (forward) {
-          currentStep += 0.02;
-          if (currentStep >= 0.88) forward = false;
-        } else {
-          currentStep -= 0.02;
-          if (currentStep <= 0.35) forward = true;
+    fetch(routeUrl, { signal: controller.signal })
+      .then(async response => {
+        const responseBody = await response.text();
+        let data;
+        try {
+          data = JSON.parse(responseBody);
+        } catch {
+          const detail = responseBody
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 240);
+          const error = new Error(detail || 'OSRM returned an invalid response.');
+          error.status = response.status;
+          throw error;
         }
-        setRiderProgress(currentStep);
-        if (riderMarkerRef.current) {
-          riderMarkerRef.current.setLatLng(computeRiderPos(currentStep));
-        }
-      }, 1500);
 
-      return () => clearInterval(interval);
+        if (!response.ok) {
+          const error = new Error(data?.message || data?.error || 'OSRM road routing request failed.');
+          error.status = response.status;
+          throw error;
+        }
+        return data;
+      })
+      .then(data => {
+        const route = data.routes?.[0];
+        const points = route?.geometry?.coordinates?.map(([lng, lat]) => ({ lat, lng }));
+        if (data.code !== 'Ok' || !route || !Array.isArray(points) ||
+            points.length < 2 || !points.every(isCoordinate)) {
+          throw new Error(data.message || `OSRM did not return a road route (${data.code || 'unknown response'}).`);
+        }
+        renderRoute(points, 'road', route.distance / 1000, route.duration);
+      })
+      .catch(error => {
+        if (isCancelled) return;
+        const distanceKm = routeStops.slice(1).reduce(
+          (distance, stop, index) => distance + distanceInKm(routeStops[index], stop),
+          0
+        );
+        const durationSeconds = distanceKm / 25 * 3600;
+        renderRoute(routeStops, 'straight-line', distanceKm, durationSeconds);
+        setRouteError({
+          status: timedOut ? null : error.status ?? null,
+          message: timedOut
+            ? 'OSRM routing timed out after 10 seconds.'
+            : `${error.message || 'OSRM road routing failed.'} Showing a straight-line estimate.`
+        });
+      })
+      .finally(() => clearTimeout(timeoutId));
+
+    return () => {
+      isCancelled = true;
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [
+    mapLocations,
+    routeRetryCount,
+    selectedOrder?.id,
+    selectedOrder?.status,
+    selectedOrder?.zone,
+    selectedOrder?.name,
+    selectedOrder?.address,
+    selectedOrder?.destinationLocation?.lat,
+    selectedOrder?.destinationLocation?.lng,
+    selectedOrder?.riderLocation?.lat,
+    selectedOrder?.riderLocation?.lng
+  ]);
+
+  const useMyLocationForRider = () => {
+    setGpsError('');
+    if (!navigator.geolocation) {
+      setGpsError('Location services are not available in this browser.');
+      return;
     }
-  }, [selectedOrder]);
+    setGpsUpdating(true);
+    navigator.geolocation.getCurrentPosition(async position => {
+      try {
+        await onUpdateRiderLocation(selectedOrder.id, {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude
+        });
+      } catch (error) {
+        setGpsError(error.message || 'Could not save rider GPS.');
+      } finally {
+        setGpsUpdating(false);
+      }
+    }, error => {
+      setGpsError(error.message || 'Could not read this device location.');
+      setGpsUpdating(false);
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  };
 
-  const zoneInfo = selectedOrder ? (ZONE_COORDS[selectedOrder.zone] || ZONE_COORDS["Kegalle Town"]) : null;
+  const zoneInfo = selectedOrder && mapLocations.zones?.[selectedOrder.zone];
 
   return (
     <div className="space-y-4">
-      {/* Top Controller Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
-            <Navigation className="w-5 h-5 animate-pulse" />
+      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs md:flex-row md:items-center md:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-blue-600">
+            <Navigation className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
-              Kegalle District Live GPS Rider Tracking
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-ping"></span>
+            <h2 className="flex items-center gap-2 text-base font-bold text-gray-900">
+              Kegalle Delivery Route
+              <span className="h-2 w-2 rounded-full bg-green-500" />
             </h2>
-            <p className="text-xs text-gray-500">Real-time simulation connected to Atukorala dispatch fleet.</p>
+            <p className="text-xs text-gray-500">Road route: Atukorala Bakers → Rider GPS → customer pin.</p>
           </div>
         </div>
 
-        {/* Order Selector */}
-        <div className="flex items-center space-x-2 w-full md:w-auto">
-          <span className="text-xs font-semibold text-gray-500 whitespace-nowrap">Track Order:</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="track-order" className="text-xs font-semibold text-gray-500">Track order:</label>
           <select
+            id="track-order"
             value={selectedOrder?.id || ''}
-            onChange={(e) => onSelectOrder && onSelectOrder(e.target.value)}
-            className="bg-gray-50 border border-gray-300 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-800 focus:outline-none focus:ring-1 focus:ring-[#F06225] cursor-pointer"
+            onChange={event => onSelectOrder?.(event.target.value)}
+            className="min-w-0 rounded-xl border border-gray-300 bg-gray-50 px-3 py-1.5 text-xs font-bold text-gray-800"
           >
-            {orders.map(o => (
-              <option key={o.id} value={o.id}>
-                {o.id} - {o.name} ({o.zone})
+            {orders.length === 0 && <option value="">No orders available</option>}
+            {orders.map(order => (
+              <option key={order.id} value={order.id}>
+                {order.id} - {order.name} ({order.zone})
               </option>
             ))}
           </select>
+          {selectedOrder?.status === 'Out for Delivery' && (
+            <button
+              type="button"
+              onClick={useMyLocationForRider}
+              disabled={gpsUpdating}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60"
+            >
+              <LocateFixed className="h-3.5 w-3.5" />
+              {gpsUpdating ? 'Saving GPS…' : 'Update rider GPS'}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Main Map & Delivery Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Leaflet Map Window */}
-        <div className="lg:col-span-2 bg-white p-2 rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-          <div
-            ref={mapContainerRef}
-            className="w-full h-[440px] rounded-xl z-0"
-            style={{ background: '#e5e7eb' }}
-          />
+      {locationsError && (
+        <div role="alert" className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 break-words">
+            <strong>{locationsError.status ? `HTTP ${locationsError.status}` : 'Connection error'}:</strong>{' '}
+            {locationsError.message}
+          </p>
+          <button type="button" onClick={onRetryLocations} className="shrink-0 self-start rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold hover:bg-amber-100 sm:self-auto">
+            Retry locations
+          </button>
+        </div>
+      )}
+      {ordersError && (
+        <div role="alert" className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 break-words">
+            <strong>{ordersError.status ? `HTTP ${ordersError.status}` : 'Connection error'}:</strong>{' '}
+            {ordersError.message}
+          </p>
+          <button type="button" onClick={onRetryOrders} className="shrink-0 self-start rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold hover:bg-amber-100 sm:self-auto">
+            Retry orders
+          </button>
+        </div>
+      )}
+      {routeError && (
+        <div role="alert" className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 break-words">
+            <strong>{routeError.status ? `HTTP ${routeError.status}` : 'Routing issue'}:</strong>{' '}
+            {routeError.message}
+          </p>
+          <button type="button" onClick={() => setRouteRetryCount(count => count + 1)} className="shrink-0 self-start rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold hover:bg-amber-100 sm:self-auto">
+            Retry route
+          </button>
+        </div>
+      )}
+      {gpsError && <p role="status" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{gpsError}</p>}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white p-2 shadow-xs lg:col-span-2">
+          <div className="relative">
+            <div
+              ref={mapContainerRef}
+              className="z-0 h-[440px] w-full rounded-xl bg-gray-200"
+              aria-label="Live delivery route map"
+            />
+            <button
+              type="button"
+              onClick={() => fitMapToRoute(mapInstanceRef.current, routeCoordinatesRef.current)}
+              className="absolute right-3 top-3 z-[1000] inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white/95 px-3 py-2 text-xs font-bold text-gray-800 shadow-md hover:bg-white"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-blue-700" />
+              Recenter / Fit Route
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-2 text-[11px] text-gray-600">
+            <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3 text-orange-600" /> Shop</span>
+            <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3 text-blue-600" /> Rider GPS</span>
+            <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3 text-green-600" /> Customer pin</span>
+            <span>Map tiles &copy; OpenStreetMap contributors</span>
+          </div>
         </div>
 
-        {/* Order Detail & Rider Telemetry Card */}
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {selectedOrder ? (
-            <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+            <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-xs">
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div>
-                  <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Order Reference</span>
-                  <h3 className="text-lg font-black text-[#F06225]">{selectedOrder.id}</h3>
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-400">Order Reference</span>
+                  <h3 className="text-lg font-black text-[#F66E24]">{selectedOrder.id}</h3>
                 </div>
-                <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                <span className={`rounded-full px-3 py-1 text-xs font-bold ${
                   selectedOrder.status === 'Delivered'
                     ? 'bg-green-100 text-green-800'
                     : selectedOrder.status === 'Out for Delivery'
-                    ? 'bg-blue-100 text-blue-800 animate-pulse'
-                    : 'bg-orange-100 text-orange-800'
-                }`}>
-                  {selectedOrder.status}
-                </span>
+                      ? 'bg-blue-100 text-blue-800'
+                      : 'bg-orange-100 text-orange-800'
+                }`}>{selectedOrder.status}</span>
               </div>
 
-              {/* Status Stepper */}
               <div className="space-y-2 py-1">
-                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block">Delivery Progress</span>
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-500">Delivery Progress</span>
                 <div className="grid grid-cols-4 gap-1 text-center">
                   {[
                     { label: 'Confirmed', done: true },
                     { label: 'Preparing', done: selectedOrder.status !== 'Pending' },
-                    { label: 'Dispatched', done: selectedOrder.status === 'Out for Delivery' || selectedOrder.status === 'Delivered' },
+                    { label: 'Dispatched', done: ['Out for Delivery', 'Delivered'].includes(selectedOrder.status) },
                     { label: 'Delivered', done: selectedOrder.status === 'Delivered' }
-                  ].map((step, idx) => (
-                    <div key={idx} className="flex flex-col items-center">
-                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold mb-1 ${
+                  ].map((step, index) => (
+                    <div key={step.label} className="flex flex-col items-center">
+                      <div className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${
                         step.done ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-400'
-                      }`}>
-                        {step.done ? '✓' : idx + 1}
-                      </div>
+                      }`}>{step.done ? '✓' : index + 1}</div>
                       <span className={`text-[9px] font-semibold ${step.done ? 'text-gray-900' : 'text-gray-400'}`}>
                         {step.label}
                       </span>
@@ -272,65 +467,72 @@ export default function LiveTrackingMap({ orders = [], activeOrderId, onSelectOr
                 </div>
               </div>
 
-              {/* Delivery Zone & ETA */}
-              <div className="bg-orange-50/70 p-3.5 rounded-xl border border-orange-100 space-y-2 text-xs">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Destination:</span>
+              <div className="space-y-2 rounded-xl border border-orange-100 bg-orange-50/70 p-3.5 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-gray-600">Delivery zone:</span>
                   <span className="font-bold text-gray-900">{selectedOrder.zone}</span>
                 </div>
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between gap-2">
                   <span className="text-gray-600">Address:</span>
-                  <span className="font-medium text-gray-800 text-right max-w-[180px] truncate">{selectedOrder.address}</span>
+                  <span className="max-w-[180px] break-words text-right font-medium text-gray-800">{selectedOrder.address}</span>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Estimated Arrival (ETA):</span>
-                  <span className="font-bold text-[#F06225] flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5" />
-                    {zoneInfo?.eta || '20 mins'}
+                <div className="flex justify-between gap-2">
+                  <span className="text-gray-600">Route distance:</span>
+                  <span className="font-bold text-gray-900">
+                    {routeInfo ? `${routeInfo.distanceKm.toFixed(1)} km` : 'Calculating…'}
                   </span>
                 </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-gray-600"><Clock className="mr-1 inline h-3.5 w-3.5" />Estimated travel:</span>
+                  <span className="font-bold text-[#F66E24]">
+                    {routeInfo ? `${routeInfo.durationMinutes} min` : 'Calculating…'}
+                  </span>
+                </div>
+                {routeInfo && (
+                  <p className="border-t border-orange-100 pt-2 text-[10px] text-gray-600">
+                    {routeInfo.source === 'road' ? 'OSRM road directions' : 'Straight-line estimate'}.
+                    {routeInfo.approximate && ` Destination uses approximate ${zoneInfo ? selectedOrder.zone : 'zone'} center.`}
+                  </p>
+                )}
               </div>
 
-              {/* Assigned Courier Rider Card */}
-              <div className="bg-gray-50 p-3 rounded-xl border border-gray-200 flex items-center justify-between">
-                <div className="flex items-center space-x-2.5">
-                  <div className="w-9 h-9 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-sm font-bold">
-                    NB
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-gray-900">Nuwan Bandara</h4>
-                    <span className="text-[10px] text-gray-500">Kegalle Express Fleet (Honda CB125)</span>
-                  </div>
+              <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 p-3">
+                <div>
+                  <h4 className="text-xs font-bold text-gray-900">Rider location</h4>
+                  <span className="text-[10px] text-gray-500">
+                    {isCoordinate(selectedOrder.riderLocation)
+                      ? `${selectedOrder.riderLocation.lat.toFixed(5)}, ${selectedOrder.riderLocation.lng.toFixed(5)}`
+                      : 'No GPS position saved'}
+                  </span>
                 </div>
                 <a
                   href="tel:0779876543"
-                  className="w-8 h-8 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 flex items-center justify-center transition-colors"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
                   title="Call Rider"
                 >
-                  <Phone className="w-3.5 h-3.5" />
+                  <Phone className="h-3.5 w-3.5" />
                 </a>
               </div>
 
-              {/* Order Items Preview */}
-              <div className="pt-2">
-                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Order Contents</span>
-                <div className="space-y-1 max-h-32 overflow-y-auto divide-y divide-gray-100 text-xs">
-                  {selectedOrder.items?.map((item, idx) => (
-                    <div key={idx} className="flex justify-between py-1 text-gray-700">
-                      <span>• {item.name} × {item.qty}</span>
+              <div className="pt-1">
+                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Order Contents</span>
+                <div className="max-h-32 divide-y divide-gray-100 overflow-y-auto text-xs">
+                  {selectedOrder.items?.map((item, index) => (
+                    <div key={`${item.id || item.name}-${index}`} className="flex justify-between py-1 text-gray-700">
+                      <span>{item.name} × {item.qty}</span>
                       <span className="font-semibold text-gray-900">Rs. {(item.price * item.qty).toLocaleString()}</span>
                     </div>
                   ))}
-                  <div className="flex justify-between pt-1.5 font-bold text-xs">
+                  <div className="flex justify-between pt-1.5 text-xs font-bold">
                     <span>Total Amount:</span>
-                    <span className="text-[#F06225]">Rs. {selectedOrder.total?.toLocaleString()}</span>
+                    <span className="text-[#F66E24]">Rs. {selectedOrder.total?.toLocaleString()}</span>
                   </div>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="bg-white p-6 rounded-2xl border border-gray-200 text-center text-gray-400">
-              No order selected. Select an order to view GPS tracking.
+            <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-6 text-center text-sm leading-relaxed text-gray-500 [overflow-wrap:anywhere]">
+              No orders to track yet. The shop location remains visible while you wait for an order.
             </div>
           )}
         </div>
