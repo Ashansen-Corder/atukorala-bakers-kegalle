@@ -48,12 +48,6 @@ body {
   }
 }
 
-@media (max-width: 639px) {
-  .food-float {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .food-float {
     animation: none;

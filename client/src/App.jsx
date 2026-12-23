@@ -461,8 +461,8 @@ export default function App() {
             <div className="pointer-events-none absolute -bottom-32 right-0 h-96 w-96 rounded-full bg-[#d7a982]/20 blur-3xl"></div>
 
             {/* Top-Left Corner Dish (Full Image Visible) */}
-            <div className="food-float food-float--one pointer-events-none absolute left-0 top-10 z-0 hidden select-none sm:block lg:left-8 lg:top-12 xl:left-16">
-              <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-xl sm:h-16 sm:w-16 md:h-20 md:w-20 lg:h-28 lg:w-28 xl:h-36 xl:w-36">
+            <div className="food-float food-float--one pointer-events-none absolute left-3 top-3 z-0 select-none opacity-75 sm:left-0 sm:top-10 sm:opacity-100 lg:left-8 lg:top-12 xl:left-16">
+              <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg sm:h-16 sm:w-16 sm:shadow-xl md:h-20 md:w-20 lg:h-28 lg:w-28 xl:h-36 xl:w-36">
                 <img
                   src="/images/rice-and-curry.jpg"
                   alt="Authentic Sri Lankan Rice and Curry"
@@ -472,9 +472,9 @@ export default function App() {
             </div>
 
             {/* Bottom-Left Corner Dish (Full Image Visible) */}
-            <div className="food-float food-float--two pointer-events-none absolute bottom-10 left-0 z-0 hidden select-none sm:block lg:bottom-12 lg:left-8 xl:left-16">
+            <div className="food-float food-float--two pointer-events-none absolute bottom-3 left-3 z-0 select-none opacity-75 sm:bottom-10 sm:left-0 sm:opacity-100 lg:bottom-12 lg:left-8 xl:left-16">
               <div className="flex items-end space-x-3">
-                <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-xl sm:h-20 sm:w-20 md:h-24 md:w-24 lg:h-32 lg:w-32 xl:h-40 xl:w-40">
+                <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg sm:h-20 sm:w-20 sm:shadow-xl md:h-24 md:w-24 lg:h-32 lg:w-32 xl:h-40 xl:w-40">
                   <img
                     src="/images/samosa.jpg"
                     alt="Crispy Golden Samosa"
@@ -492,8 +492,8 @@ export default function App() {
             </div>
 
             {/* Top-Right Corner Dish (Full Image Visible) */}
-            <div className="food-float food-float--three pointer-events-none absolute right-0 top-10 z-0 hidden select-none sm:block lg:right-8 lg:top-12 xl:right-16">
-              <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-xl sm:h-16 sm:w-16 md:h-20 md:w-20 lg:h-28 lg:w-28 xl:h-36 xl:w-36">
+            <div className="food-float food-float--three pointer-events-none absolute right-3 top-3 z-0 select-none opacity-75 sm:right-0 sm:top-10 sm:opacity-100 lg:right-8 lg:top-12 xl:right-16">
+              <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg sm:h-16 sm:w-16 sm:shadow-xl md:h-20 md:w-20 lg:h-28 lg:w-28 xl:h-36 xl:w-36">
                 <img
                   src="/images/pol_roti.jpg"
                   alt="Freshly Made Pol Roti"
@@ -503,7 +503,7 @@ export default function App() {
             </div>
 
             {/* Bottom-Right Corner Dish (Full Image Visible) */}
-            <div className="food-float food-float--four pointer-events-none absolute bottom-10 right-0 z-0 hidden select-none sm:block lg:bottom-12 lg:right-8 xl:right-16">
+            <div className="food-float food-float--four pointer-events-none absolute bottom-3 right-3 z-0 select-none opacity-75 sm:bottom-10 sm:right-0 sm:opacity-100 lg:bottom-12 lg:right-8 xl:right-16">
               <div className="flex items-end space-x-3">
                 <div className="mb-2 hidden h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg xl:flex">
                   <img
@@ -512,7 +512,7 @@ export default function App() {
                     className="h-full w-full rotate-[5deg] rounded-xl object-contain object-center"
                   />
                 </div>
-                <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-xl sm:h-20 sm:w-20 md:h-24 md:w-24 lg:h-32 lg:w-32 xl:h-40 xl:w-40">
+                <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg sm:h-20 sm:w-20 sm:shadow-xl md:h-24 md:w-24 lg:h-32 lg:w-32 xl:h-40 xl:w-40">
                   <img
                     src="/images/muffins.jpg"
                     alt="Freshly Baked Muffins"
@@ -1161,7 +1161,7 @@ export default function App() {
       )}
 
       {/* 6. MULTILINGUAL AI AGENT (HIDDEN WHILE CART DRAWER IS OPEN) */}
-      {!isCartOpen && <AIChatbot onAddToCart={addToCart} />}
+      {!isCartOpen && <AIChatbot onAddToCart={addToCart} menuItems={menuItems} />}
 
       {/* 7. FOOTER */}
       <footer className="bg-white border-t border-gray-200 mt-8 py-5 text-center text-xs text-gray-500">

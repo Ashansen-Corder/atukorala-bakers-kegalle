@@ -1,21 +1,23 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MessageSquare, Send, X, Bot, Sparkles, Plus, Check, ChevronDown } from 'lucide-react';
 import { apiRequest } from '../api';
+import { getChatbotFallbackReply } from '../chatbotFallback';
 
 /**
 - Multilingual AI Chatbot Assistant for Atukorala Bakery & Restaurant
 - Features:
-- - Natural Language Understanding for English, Sinhala (සිංහල), and Singlish
+- - Natural language support for English, Sinhala (සිංහල), Singlish, and Tamil
 - - Budget-based meal discovery (e.g., items under Rs. 500)
-- - Category recommendations (Kottu, Fried Rice, Short Eats, Cakes, Dodol, Ceylon Tea)
+- - Menu recommendations and delivery inquiries across Kegalle District
 - - Delivery inquiries across Kegalle District (fees, zones, times)
 - - 1-Click "Add to Cart" interactive item cards directly inside chat bubbles
  */
-export default function AIChatbot({ onAddToCart }) {
+export default function AIChatbot({ onAddToCart, menuItems = [] }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [language, setLanguage] = useState('en'); // 'en' | 'si' | 'singlish'
+  const [language, setLanguage] = useState('auto');
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isDemoMode, setIsDemoMode] = useState(false);
   const [addedItemIds, setAddedItemIds] = useState([]);
   const messagesEndRef = useRef(null);
 
@@ -32,21 +34,27 @@ export default function AIChatbot({ onAddToCart }) {
   const quickPrompts = {
     en: [
       "Items under Rs. 500",
-      "Special Chicken Kottu",
-      "Traditional Kalu Dodol",
+      "Do you have brownies?",
+      "How much is Birthday Cake 1?",
       "Delivery fees in Kegalle"
     ],
     si: [
       "රු. 500ට අඩු කෑම මොනවද?",
-      "චිකන් කොත්තු තියෙනවද?",
-      "කළු දොදොල් සහ කේක්",
+      "බ්‍රව්නීස් තියෙනවද?",
+      "Birthday Cake 1 කීයද?",
       "කෑගල්ල ඩිලිවරි ගාස්තු"
     ],
     singlish: [
       "500ta adu kema monawada?",
-      "Cheese kottu thiyenawada?",
-      "Dodol & Butter cake prices",
+      "Brownies thiyenawada?",
+      "Birthday Cake 1 kiyakda?",
       "Mawanella delivery charges"
+    ],
+    ta: [
+      "ரூ. 500-க்கு குறைவான உணவுகள் என்ன?",
+      "பிரௌனிகள் உள்ளதா?",
+      "Birthday Cake 1 விலை என்ன?",
+      "கேகாலை டெலிவரி கட்டணம்"
     ]
   };
 
@@ -75,9 +83,23 @@ export default function AIChatbot({ onAddToCart }) {
       const data = await apiRequest('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, language })
+        body: JSON.stringify({
+          message: text,
+          language,
+          history: messages
+            .filter(message => message.sender === 'user' || message.sender === 'ai')
+            .slice(-16)
+            .map(message => ({
+              role: message.sender === 'ai' ? 'assistant' : 'user',
+              content: message.text
+            }))
+        })
       });
+      if (typeof data?.reply !== 'string' || !data.reply.trim()) {
+        throw new Error('The AI endpoint returned an invalid response.');
+      }
 
+      setIsDemoMode(false);
       setMessages(prev => [
         ...prev,
         {
@@ -89,15 +111,15 @@ export default function AIChatbot({ onAddToCart }) {
         }
       ]);
     } catch (err) {
-      console.error(err);
+      console.warn('AI backend unavailable; using the local demo assistant.', err);
+      const fallback = getChatbotFallbackReply(text, menuItems, language);
+      setIsDemoMode(true);
       setMessages(prev => [
         ...prev,
         {
           id: Date.now() + 1,
           sender: 'ai',
-          text: "I am having trouble connecting to the bakery server right now. Please check our menu or call our Kegalle branch at 035 222 2345.",
-          language: 'en',
-          recommendedItems: []
+          ...fallback
         }
       ]);
     } finally {
@@ -129,7 +151,7 @@ export default function AIChatbot({ onAddToCart }) {
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-green-400 rounded-full border-2 border-white animate-pulse"></span>
           </div>
           <span className="text-xs font-bold tracking-wide hidden sm:inline">Atukorala AI Concierge</span>
-          <span className="hidden rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-medium sm:inline">3 Langs</span>
+          <span className="hidden rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-medium sm:inline">4 Langs</span>
         </button>
       )}
 
@@ -146,6 +168,11 @@ export default function AIChatbot({ onAddToCart }) {
                 <h3 className="text-xs font-bold leading-tight flex items-center gap-1.5">
                   Atukorala AI Assistant
                   <Sparkles className="w-3 h-3 text-yellow-300 fill-yellow-300" />
+                  {isDemoMode && (
+                    <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[9px] font-medium text-orange-50">
+                      Demo Mode
+                    </span>
+                  )}
                 </h3>
                 <span className="text-[10px] text-orange-100 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-green-400"></span>
@@ -169,9 +196,11 @@ export default function AIChatbot({ onAddToCart }) {
             <span className="text-gray-500 font-medium">Language:</span>
             <div className="flex items-center space-x-1">
               {[
+                { id: 'auto', label: 'Auto' },
                 { id: 'en', label: 'English' },
                 { id: 'si', label: 'සිංහල' },
-                { id: 'singlish', label: 'Singlish' }
+                { id: 'singlish', label: 'Singlish' },
+                { id: 'ta', label: 'தமிழ்' }
               ].map(lang => (
                 <button
                   key={lang.id}
@@ -272,7 +301,7 @@ export default function AIChatbot({ onAddToCart }) {
 
           {/* Quick Prompt Suggestions */}
           <div className="p-2 bg-white border-t border-gray-100 flex items-center space-x-1.5 overflow-x-auto">
-            {quickPrompts[language]?.map((prompt, idx) => (
+            {(quickPrompts[language] || quickPrompts.en).map((prompt, idx) => (
               <button
                 key={idx}
                 onClick={() => handleSendMessage(prompt)}
@@ -300,7 +329,9 @@ export default function AIChatbot({ onAddToCart }) {
                   ? 'කෑම වර්ගය හෝ අයවැය ලියන්න...'
                   : language === 'singlish'
                     ? 'Kema hari budget eka type karanna...'
-                    : 'Ask about food, budget, or delivery...'
+                    : language === 'ta'
+                      ? 'உணவு, விலை அல்லது டெலிவரி பற்றி கேளுங்கள்...'
+                      : 'Ask about food, budget, or delivery...'
               }
               className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#F66E24] focus:bg-white transition-all"
             />
