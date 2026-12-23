@@ -136,6 +136,19 @@ const orderSchema = new mongoose.Schema({
   subtotal: { type: Number, required: true, min: 0 },
   deliveryFee: { type: Number, required: true, min: 0 },
   total: { type: Number, required: true, min: 0 },
+  paymentMethod: {
+    type: String,
+    required: true,
+    enum: ['cod', 'bank_transfer', 'card_demo'],
+    default: 'cod'
+  },
+  paymentStatus: {
+    type: String,
+    required: true,
+    enum: ['pending', 'demo_paid'],
+    default: 'pending'
+  },
+  paymentReference: { type: String, trim: true, maxlength: 500 },
   status: {
     type: String,
     required: true,
@@ -152,7 +165,11 @@ function serializeOrder(order) {
   const { _id, __v, createdAt, updatedAt, ...data } = order.toObject
     ? order.toObject()
     : order;
-  return data;
+  return {
+    ...data,
+    paymentMethod: data.paymentMethod || 'cod',
+    paymentStatus: data.paymentStatus || 'pending'
+  };
 }
 
 function isValidCoordinate(coordinate) {
@@ -443,6 +460,9 @@ app.get('/api/orders', asyncHandler(async (req, res) => {
 app.post('/api/orders', asyncHandler(async (req, res) => {
   const payload = req.body || {};
   const { name, phone, zone, address, items, destinationLocation, deliveryLocation } = payload;
+  const paymentMethod = payload.paymentMethod ?? 'cod';
+  const paymentStatus = payload.paymentStatus ?? 'pending';
+  const paymentReference = payload.paymentReference;
   const hasDeliveryLocation = deliveryLocation !== undefined && deliveryLocation !== null;
   const requestedDestination = hasDeliveryLocation && isValidCoordinate(deliveryLocation)
     ? deliveryLocation
@@ -456,6 +476,21 @@ app.post('/api/orders', asyncHandler(async (req, res) => {
     !Array.isArray(items) || items.length === 0
   ) {
     return res.status(400).json({ error: 'Please provide customer details, a valid delivery zone and delivery pin, and at least one item.' });
+  }
+  if (!['cod', 'bank_transfer', 'card_demo'].includes(paymentMethod)) {
+    return res.status(400).json({ error: 'Please provide a supported payment method.' });
+  }
+  if (
+    !['pending', 'demo_paid'].includes(paymentStatus) ||
+    (paymentMethod !== 'card_demo' && paymentStatus !== 'pending')
+  ) {
+    return res.status(400).json({ error: 'Payment status must be pending, or demo_paid for a card preview order.' });
+  }
+  if (
+    paymentReference !== undefined && paymentReference !== null &&
+    (typeof paymentReference !== 'string' || paymentReference.trim().length > 500)
+  ) {
+    return res.status(400).json({ error: 'Payment reference must be 500 characters or fewer.' });
   }
   if (hasDeliveryLocation && !isValidDeliveryLocation(deliveryLocation)) {
     return res.status(400).json({ error: 'Delivery location must include a readable address, area, valid coordinates, distance, fee, and supported source.' });
@@ -493,6 +528,11 @@ app.post('/api/orders', asyncHandler(async (req, res) => {
     subtotal,
     deliveryFee,
     total: subtotal + deliveryFee,
+    paymentMethod,
+    paymentStatus,
+    paymentReference: paymentMethod === 'bank_transfer' && typeof paymentReference === 'string'
+      ? paymentReference.trim() || undefined
+      : undefined,
     status: 'Pending',
     destinationLocation: {
       lat: Number(requestedDestination.lat),

@@ -61,6 +61,12 @@ const menuItemsData = [
   { id: 30, name: "Rice And Curry Special", category: "Rice & Kottu", price: 800, image: "/images/rice_and_curry.jpg", desc: "Traditional clay-pot cooked fragrant white rice with chicken curry, pol sambol, and dhal." }
 ];
 
+const PAYMENT_METHOD_LABELS = {
+  cod: 'Cash on Delivery (COD)',
+  bank_transfer: 'Bank Transfer / Deposit',
+  card_demo: 'Card / Online Payment (PayHere Preview)'
+};
+
 export default function App() {
   const [loading, setLoading] = useState(true);
   const [activeView, setActiveView] = useState('customer'); // 'customer' | 'admin' | 'tracking'
@@ -94,6 +100,8 @@ export default function App() {
   const [custName, setCustName] = useState('');
   const [custPhone, setCustPhone] = useState('');
   const [custAddress, setCustAddress] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('cod');
+  const [paymentReference, setPaymentReference] = useState('');
 
   // Live Orders & Tracking state
   const [orders, setOrders] = useState([]);
@@ -258,7 +266,12 @@ export default function App() {
       items: cart,
       subtotal,
       deliveryFee,
-      total: totalAmount
+      total: totalAmount,
+      paymentMethod,
+      paymentStatus: 'pending',
+      ...(paymentMethod === 'bank_transfer' && paymentReference.trim()
+        ? { paymentReference: paymentReference.trim() }
+        : {})
     };
 
     try {
@@ -286,6 +299,10 @@ export default function App() {
       cart.forEach((i, idx) => {
         waMsg += `${idx + 1}. ${i.name} x ${i.qty} - Rs. ${(i.price * i.qty).toLocaleString()}\n`;
       });
+      waMsg += `\n💳 *Payment Method:* ${PAYMENT_METHOD_LABELS[paymentMethod]}\n`;
+      if (paymentMethod === 'bank_transfer' && paymentReference.trim()) {
+        waMsg += `🧾 *Payment Reference / Slip Note:* ${paymentReference.trim()}\n`;
+      }
       waMsg += `\n📦 *Subtotal:* Rs. ${subtotal.toLocaleString()}\n`;
       waMsg += `🛵 *Delivery:* Rs. ${deliveryFee.toLocaleString()}\n`;
       waMsg += `💰 *Total:* Rs. ${totalAmount.toLocaleString()}`;
@@ -297,6 +314,8 @@ export default function App() {
       setCustName('');
       setCustPhone('');
       setCustAddress('');
+      setPaymentMethod('cod');
+      setPaymentReference('');
       setOrders(prev => [createdOrder, ...prev.filter(order => order.id !== createdOrder.id)]);
       setActiveTrackingOrderId(createdOrder.id);
       await fetchOrders();
@@ -883,7 +902,26 @@ export default function App() {
                             ))}
                           </ul>
                         </td>
-                        <td className="p-3 font-bold">Rs. {order.total.toLocaleString()}</td>
+                        <td className="p-3">
+                          <div className="font-bold">Rs. {order.total.toLocaleString()}</div>
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-semibold text-blue-700">
+                              {PAYMENT_METHOD_LABELS[order.paymentMethod || 'cod'] || 'Cash on Delivery'}
+                            </span>
+                            <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold ${
+                              order.paymentStatus === 'demo_paid'
+                                ? 'bg-amber-50 text-amber-700'
+                                : 'bg-gray-100 text-gray-600'
+                            }`}>
+                              {order.paymentStatus === 'demo_paid' ? 'Demo Paid' : 'Pending'}
+                            </span>
+                          </div>
+                          {order.paymentMethod === 'bank_transfer' && order.paymentReference && (
+                            <div className="mt-1 max-w-[150px] break-words text-[9px] font-normal text-gray-500">
+                              Ref: {order.paymentReference}
+                            </div>
+                          )}
+                        </td>
                         <td className="p-3 flex items-center space-x-2">
                           <select
                             value={order.status}
@@ -1102,6 +1140,16 @@ export default function App() {
                       <span>Total</span>
                       <span className="text-[#F66E24]">Rs. {totalAmount.toLocaleString()}</span>
                     </div>
+                    <div className="flex justify-between gap-2 text-gray-600">
+                      <span>Payment Method</span>
+                      <span className="text-right font-semibold text-gray-900">{PAYMENT_METHOD_LABELS[paymentMethod]}</span>
+                    </div>
+                    {paymentMethod === 'bank_transfer' && paymentReference.trim() && (
+                      <div className="flex justify-between gap-2 text-gray-600">
+                        <span>Payment Reference</span>
+                        <span className="max-w-[65%] break-words text-right font-medium text-gray-900">{paymentReference.trim()}</span>
+                      </div>
+                    )}
                   </div>
 
                     <div className="space-y-2 pt-1">
@@ -1135,6 +1183,80 @@ export default function App() {
                       onStreetDetailsChange={setCustAddress}
                     />
                   </div>
+                    <section aria-labelledby="payment-method-heading" className="space-y-2 border-t border-[#e9dfd4] pt-3">
+                      <div>
+                        <h3 id="payment-method-heading" className="text-sm font-bold text-gray-900">Payment Method</h3>
+                        <p className="mt-0.5 text-[10px] text-gray-500">Choose how you would like to pay.</p>
+                      </div>
+                      <div className="space-y-2">
+                        {[
+                          { id: 'cod', title: 'Cash on Delivery (COD)', subtitle: 'Pay cash when your order arrives' },
+                          { id: 'bank_transfer', title: 'Bank Transfer / Deposit', subtitle: 'Transfer to the demo account details below' },
+                          { id: 'card_demo', title: 'Card / Online Payment', subtitle: 'PayHere checkout preview' }
+                        ].map(option => (
+                          <label
+                            key={option.id}
+                            className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
+                              paymentMethod === option.id
+                                ? 'border-[#F66E24] bg-orange-50/70 ring-1 ring-[#F66E24]/20'
+                                : 'border-gray-200 bg-white hover:border-orange-200'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="paymentMethod"
+                              value={option.id}
+                              checked={paymentMethod === option.id}
+                              onChange={() => setPaymentMethod(option.id)}
+                              className="mt-0.5 h-4 w-4 accent-[#F66E24]"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="flex flex-wrap items-center gap-2 text-xs font-bold text-gray-900">
+                                {option.title}
+                                {option.id === 'card_demo' && (
+                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-800">
+                                    Demo Mode
+                                  </span>
+                                )}
+                              </span>
+                              <span className="mt-0.5 block text-[10px] leading-relaxed text-gray-600">{option.subtitle}</span>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+
+                      {paymentMethod === 'bank_transfer' && (
+                        <div className="space-y-2 rounded-xl border border-dashed border-orange-300 bg-orange-50/60 p-3">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-orange-800">
+                            Demo bank details — replace before launch
+                          </p>
+                          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]">
+                            <dt className="text-gray-500">Bank</dt><dd className="font-semibold text-gray-800">Demo Bank</dd>
+                            <dt className="text-gray-500">Account Name</dt><dd className="font-semibold text-gray-800">Atukorala Bakers & Restaurant</dd>
+                            <dt className="text-gray-500">Account No.</dt><dd className="font-semibold text-gray-800">0000000000</dd>
+                            <dt className="text-gray-500">Branch</dt><dd className="font-semibold text-gray-800">Kegalle (Demo)</dd>
+                          </dl>
+                          <label htmlFor="payment-reference" className="block text-[10px] font-semibold text-gray-700">
+                            Payment Reference / Slip Note <span className="font-normal text-gray-500">(optional)</span>
+                          </label>
+                          <input
+                            id="payment-reference"
+                            type="text"
+                            value={paymentReference}
+                            onChange={event => setPaymentReference(event.target.value)}
+                            maxLength={500}
+                            placeholder="e.g. transfer reference or slip note"
+                            className="w-full rounded-lg border border-[#e4d8cc] bg-white px-3 py-2 text-xs text-[#1A1412] focus:outline-none focus:ring-2 focus:ring-[#F66E24]/30"
+                          />
+                        </div>
+                      )}
+
+                      {paymentMethod === 'card_demo' && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[10px] leading-relaxed text-amber-900">
+                          PayHere integration preview only. No card details are requested and no real charge is made yet. Payment remains pending until a live gateway is configured.
+                        </div>
+                      )}
+                    </section>
                   </div>
 
                   <div className="grid shrink-0 gap-2 border-t border-[#e9dfd4] bg-white px-4 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(54,36,23,0.07)] md:pb-4">
