@@ -19,6 +19,8 @@ export default function AIChatbot({ onAddToCart, menuItems = [] }) {
   const [isLoading, setIsLoading] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [addedItemIds, setAddedItemIds] = useState([]);
+  const pendingRequestsRef = useRef(0);
+  const messageIdRef = useRef(2);
   const messagesEndRef = useRef(null);
 
   const [messages, setMessages] = useState([
@@ -65,11 +67,11 @@ export default function AIChatbot({ onAddToCart, menuItems = [] }) {
   }, [messages, isOpen]);
 
   const handleSendMessage = async (textToSend) => {
-    const text = textToSend || inputMessage;
-    if (!text.trim()) return;
+    const text = String(textToSend ?? inputMessage).trim();
+    if (!text) return;
 
     const userMsg = {
-      id: Date.now(),
+      id: messageIdRef.current++,
       sender: 'user',
       text: text,
       language: language
@@ -77,12 +79,16 @@ export default function AIChatbot({ onAddToCart, menuItems = [] }) {
 
     setMessages(prev => [...prev, userMsg]);
     if (!textToSend) setInputMessage('');
+    pendingRequestsRef.current += 1;
     setIsLoading(true);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
 
     try {
       const data = await apiRequest('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           message: text,
           language,
@@ -103,27 +109,41 @@ export default function AIChatbot({ onAddToCart, menuItems = [] }) {
       setMessages(prev => [
         ...prev,
         {
-          id: Date.now() + 1,
+          id: messageIdRef.current++,
           sender: 'ai',
           text: data.reply,
           language: data.language,
-          recommendedItems: data.recommendedItems || []
+          recommendedItems: Array.isArray(data.recommendedItems) ? data.recommendedItems : []
         }
       ]);
     } catch (err) {
       console.warn('AI backend unavailable; using the local demo assistant.', err);
-      const fallback = getChatbotFallbackReply(text, menuItems, language);
+      let fallback;
+      try {
+        fallback = getChatbotFallbackReply(text, menuItems, language);
+      } catch (fallbackError) {
+        console.error('Local AI chatbot fallback failed.', fallbackError);
+        fallback = {
+          reply: 'I could not match that message to the menu. Please try asking about menu items, prices, delivery, or ordering.',
+          language: 'en',
+          recommendedItems: []
+        };
+      }
       setIsDemoMode(true);
       setMessages(prev => [
         ...prev,
         {
-          id: Date.now() + 1,
+          id: messageIdRef.current++,
           sender: 'ai',
-          ...fallback
+          text: fallback.reply,
+          language: fallback.language,
+          recommendedItems: fallback.recommendedItems
         }
       ]);
     } finally {
-      setIsLoading(false);
+      clearTimeout(timeoutId);
+      pendingRequestsRef.current -= 1;
+      setIsLoading(pendingRequestsRef.current > 0);
     }
   };
 
