@@ -14,9 +14,11 @@ function detectLanguage(message, requestedLanguage) {
   if (requestedLanguage && requestedLanguage !== 'auto') return requestedLanguage;
   if (/[\u0D80-\u0DFF]/u.test(message)) return 'si';
   if (/[\u0B80-\u0BFF]/u.test(message)) return 'ta';
-  if (/\b(kiyakda|kiyada|thiyenawada|monawada|kema|adu|karanna|ganna)\b|monawad|thiyenne/i.test(message)) {
+  if (/\b(sinhala|singlish)\b.*\b(puluwand|puluwanda|can|speak|support)\b|\b(singlish|kiyakda|kiyada|thiyenawada|monawada|kema|adu|karanna|ganna|puluwand|puluwanda)\b|monawad|thiyenne/i.test(message)) {
     return 'singlish';
   }
+  if (/\bsinhala\b/i.test(message)) return 'si';
+  if (/\btamil\b/i.test(message)) return 'ta';
   return 'en';
 }
 
@@ -39,7 +41,7 @@ function findMenuItems(text, menuItems) {
   if (namedMatches.length) return { items: namedMatches, intent: 'items' };
 
   const aliases = [
-    { terms: ['bun', 'buns', 'bun monawada thiyenne', 'bun monawdathiyenne', 'බනිස්', 'பன்', 'பன்ஸ்'], intent: 'bun', match: item => /bread|pol roti|viyana roll|samosa/i.test(item.name) },
+    { terms: ['kibula', 'kibula banis', 'kibula bun', 'bun', 'buns', 'banis', 'bun monawada thiyenne', 'bun monawdathiyenne', 'බනිස්', 'பன்', 'பன்ஸ்'], intent: 'bun', match: item => /kibula|banis|bun|bread|roti|viyana roll|samosa/i.test(item.name) },
     { terms: ['birthday cake', 'birthday cakes', 'කේක්', 'கேக்'], match: item => /birthday cake/i.test(item.name) },
     { terms: ['brownie', 'brownies', 'බ්‍රව්නී', 'பிரௌனி'], match: item => /brownie/i.test(item.name) },
     { terms: ['muffin', 'muffins', 'මෆින්', 'மஃபின்'], match: item => /muffin/i.test(item.name) },
@@ -75,7 +77,7 @@ function formatItems(items) {
 }
 
 function localizeReply(language, intent, values = {}) {
-  const { itemsText = '', zone = '', fee = '', feesText = '', budget = '' } = values;
+  const { itemsText = '', zone = '', fee = '', feesText = '', budget = '', query = '' } = values;
   const replies = {
     en: {
       delivery: zone
@@ -87,7 +89,8 @@ function localizeReply(language, intent, values = {}) {
       items: `Available options and prices: ${itemsText}. Tap + Add on an item to put it in your cart.`,
       bun: `Buns are not listed separately. Similar bakery and snack items: ${itemsText}. Tap + Add to add one to your cart.`,
       kottu: `Kottu is not listed on the current menu. Rice and noodle options include: ${itemsText}. Tap + Add to add one to your cart.`,
-      help: `I can help with menu prices, options under a budget, delivery fees, opening hours, or WhatsApp ordering.`
+      capability: `Yes! I can help in Sinhala, Singlish, English, and Tamil. You can choose a language above or ask in the language you prefer.`,
+      fallback: `I couldn't match “${query}” to a menu item. ${itemsText ? `You could try these from our menu: ${itemsText}.` : 'Could you clarify the food category or your budget?'} Ask about a category or budget and I can narrow it down.`
     },
     singlish: {
       delivery: zone
@@ -99,7 +102,8 @@ function localizeReply(language, intent, values = {}) {
       items: `Thiyena items saha prices: ${itemsText}. Cart ekata add karanna + Add tap karanna.`,
       bun: `Buns menu eke separate list karala ne. Similar bakery/short eats: ${itemsText}. Cart ekata add karanna + Add tap karanna.`,
       kottu: `Current menu eke kottu list karala ne. Rice/noodle options: ${itemsText}. Cart ekata add karanna + Add tap karanna.`,
-      help: `Menu prices, budget ekata options, delivery fees, opening hours, saha WhatsApp order karana widiya gana ahanna puluwan.`
+      capability: `Ow! Sinhala, Singlish, English saha Tamil walin udaw karanna puluwan. Udin language eka select karanna, nathnam oyata kamathi basawenma ahanna.`,
+      fallback: `“${query}” menu eke hoyaganna bari una. ${itemsText ? `Menu eke mewa try karanna: ${itemsText}.` : 'Food category eka hari budget eka hari poddak pahadili karanna puluwanda?'} Category ekak hari budget ekak hari kiyanna, options hoyala dennam.`
     },
     si: {
       delivery: zone
@@ -111,7 +115,8 @@ function localizeReply(language, intent, values = {}) {
       items: `ලබාගත හැකි අයිතම සහ මිල: ${itemsText}. Cart එකට එක් කිරීමට + Add ඔබන්න.`,
       bun: `බනිස් වෙනම මෙනුවේ නැහැ. ඒ වෙනුවට ඇති බේකරි සහ කෙටි කෑම: ${itemsText}. Cart එකට එක් කිරීමට + Add ඔබන්න.`,
       kottu: `දැනට මෙනුවේ කොත්තු සඳහන් කර නැහැ. බත් සහ නූඩ්ල්ස් විකල්ප: ${itemsText}. Cart එකට එක් කිරීමට + Add ඔබන්න.`,
-      help: `මෙනු මිල, අයවැයට ගැළපෙන කෑම, ඩිලිවරි ගාස්තු, විවෘත වේලාවන් හෝ WhatsApp ඇණවුම් ගැන අහන්න.`
+      capability: `ඔව්! මට සිංහල, Singlish, English සහ දෙමළ භාෂාවලින් උදව් කරන්න පුළුවන්. ඉහළින් භාෂාව තෝරන්න, නැත්නම් කැමති භාෂාවකින් අහන්න.`,
+      fallback: `“${query}” මෙනුවේ හඳුනාගන්න බැරි වුණා. ${itemsText ? `මෙනුවෙන් මේවා බලන්න: ${itemsText}.` : 'කෑම වර්ගය හෝ ඔබේ අයවැය තව ටිකක් පැහැදිලි කරන්න පුළුවන්ද?'} වර්ගයක් හෝ අයවැයක් කිව්වොත් ගැළපෙන විකල්ප සොයා දෙන්නම්.`
     },
     ta: {
       delivery: zone
@@ -123,7 +128,8 @@ function localizeReply(language, intent, values = {}) {
       items: `கிடைக்கும் பொருட்களும் விலைகளும்: ${itemsText}. Cart-இல் சேர்க்க + Add என்பதைத் தேர்ந்தெடுக்கவும்.`,
       bun: `பன்ஸ் தனியாக மெனுவில் இல்லை. அருகிலுள்ள பேக்கரி மற்றும் சிற்றுண்டி வகைகள்: ${itemsText}. Cart-இல் சேர்க்க + Add என்பதைத் தேர்ந்தெடுக்கவும்.`,
       kottu: `தற்போதைய மெனுவில் கொத்து இல்லை. சாதம் மற்றும் நூடுல்ஸ் விருப்பங்கள்: ${itemsText}. Cart-இல் சேர்க்க + Add என்பதைத் தேர்ந்தெடுக்கவும்.`,
-      help: `மெனு விலைகள், பட்ஜெட் உணவுகள், டெலிவரி கட்டணம், திறந்திருக்கும் நேரம் அல்லது WhatsApp ஆர்டர் பற்றி கேளுங்கள்.`
+      capability: `ஆம்! சிங்களம், Singlish, ஆங்கிலம் மற்றும் தமிழில் உதவ முடியும். மேலே ஒரு மொழியைத் தேர்ந்தெடுக்கவும் அல்லது உங்களுக்கு விருப்பமான மொழியில் கேளுங்கள்.`,
+      fallback: `“${query}” மெனுவில் கிடைக்கவில்லை. ${itemsText ? `மெனுவில் இவற்றைப் பார்க்கலாம்: ${itemsText}.` : 'உணவு வகை அல்லது உங்கள் பட்ஜெட்டைத் தெளிவுபடுத்த முடியுமா?'} ஒரு வகை அல்லது பட்ஜெட்டைக் கூறினால் பொருத்தமானவற்றைத் தேடுகிறேன்.`
     }
   };
   return (replies[language] || replies.en)[intent];
@@ -136,6 +142,10 @@ export function getChatbotFallbackReply(message, menuItems = [], requestedLangua
     : [];
   const text = normalize(safeMessage);
   const language = detectLanguage(safeMessage, requestedLanguage);
+
+  if (hasAny(text, ['sinhala', 'singlish', 'english', 'tamil']) || /\b(can you speak|do you speak|language support)\b/i.test(text)) {
+    return { reply: localizeReply(language, 'capability'), language, recommendedItems: [] };
+  }
 
   if (hasAny(text, ['delivery', 'deliver', 'fee', 'charges', 'ඩිලිවරි', 'බෙදාහැරීම', 'கட்டணம்', 'டெலிவரி'])) {
     const zone = findDeliveryZone(text);
@@ -187,5 +197,13 @@ export function getChatbotFallbackReply(message, menuItems = [], requestedLangua
     };
   }
 
-  return { reply: localizeReply(language, 'help'), language, recommendedItems: [] };
+  const recommendedItems = safeMenuItems.slice(0, 3);
+  return {
+    reply: localizeReply(language, 'fallback', {
+      query: safeMessage.replace(/\s+/g, ' ').trim().slice(0, 80),
+      itemsText: formatItems(recommendedItems)
+    }),
+    language,
+    recommendedItems
+  };
 }

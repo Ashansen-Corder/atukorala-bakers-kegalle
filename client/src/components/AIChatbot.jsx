@@ -123,10 +123,18 @@ export default function AIChatbot({ onAddToCart, menuItems = [] }) {
         fallback = getChatbotFallbackReply(text, menuItems, language);
       } catch (fallbackError) {
         console.error('Local AI chatbot fallback failed.', fallbackError);
+        const fallbackItems = Array.isArray(menuItems)
+          ? menuItems
+            .filter(item => item && typeof item.name === 'string' && Number.isFinite(Number(item.price)))
+            .slice(0, 3)
+          : [];
+        const suggestions = fallbackItems
+          .map(item => `${item.name} - Rs. ${Number(item.price).toLocaleString()}`)
+          .join(', ');
         fallback = {
-          reply: 'I could not match that message to the menu. Please try asking about menu items, prices, delivery, or ordering.',
-          language: 'en',
-          recommendedItems: []
+          reply: `I couldn't process “${text.replace(/\s+/g, ' ').slice(0, 80)}”. ${suggestions ? `You could try these menu items: ${suggestions}.` : 'Could you clarify the food category or your budget?'} Ask about a category or budget and I can narrow it down.`,
+          language: language === 'auto' ? 'en' : language,
+          recommendedItems: fallbackItems
         };
       }
       setIsDemoMode(true);
