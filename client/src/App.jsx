@@ -6,14 +6,13 @@ import {
   Plus,
   RefreshCw,
   MessageCircle,
-  ArrowRight,
   Store,
   Map,
   ShieldCheck
 } from 'lucide-react';
 
-import KegalleExpressBikeAnimation from './components/KegalleExpressBikeAnimation';
 import AIChatbot from './components/AIChatbot';
+import RestaurantHero from './components/RestaurantHero';
 import LiveTrackingMap from './components/LiveTrackingMap';
 import DeliveryLocationPicker from './components/DeliveryLocationPicker';
 import { apiRequest } from './api';
@@ -76,6 +75,7 @@ export default function App() {
   const [selectedZone, setSelectedZone] = useState('Kegalle Town');
   const [manualZoneOverride, setManualZoneOverride] = useState(false);
   const [showHeroLocationPicker, setShowHeroLocationPicker] = useState(false);
+  const [chatOpenSignal, setChatOpenSignal] = useState(0);
   const [locations, setLocations] = useState(null);
   const [locationsError, setLocationsError] = useState('');
   const [ordersError, setOrdersError] = useState(null);
@@ -474,192 +474,25 @@ export default function App() {
       {/* 2. CUSTOMER STOREFRONT VIEW */}
       {activeView === 'customer' && (
         <main className="flex-1">
-          {/* Heritage bakery storefront hero */}
-          <section className="hero-mesh relative isolate flex min-h-[calc(100svh_-_4.25rem)] flex-col justify-center overflow-hidden border-b border-[#e9dfd4] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-            <div className="pointer-events-none absolute -left-32 top-12 h-72 w-72 rounded-full bg-[#F66E24]/10 blur-3xl"></div>
-            <div className="pointer-events-none absolute -bottom-32 right-0 h-96 w-96 rounded-full bg-[#d7a982]/20 blur-3xl"></div>
-
-            {/* Top-Left Corner Dish (Full Image Visible) */}
-            <div className="food-float food-float--one pointer-events-none absolute left-3 top-3 z-0 select-none opacity-75 sm:left-0 sm:top-10 sm:opacity-100 lg:left-8 lg:top-12 xl:left-16">
-              <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg sm:h-16 sm:w-16 sm:shadow-xl md:h-20 md:w-20 lg:h-28 lg:w-28 xl:h-36 xl:w-36">
-                <img
-                  src="/images/rice-and-curry.jpg"
-                  alt="Authentic Sri Lankan Rice and Curry"
-                  className="h-full w-full rotate-[-5deg] rounded-xl object-contain object-center"
-                />
-              </div>
-            </div>
-
-            {/* Bottom-Left Corner Dish (Full Image Visible) */}
-            <div className="food-float food-float--two pointer-events-none absolute bottom-3 left-3 z-0 select-none opacity-75 sm:bottom-10 sm:left-0 sm:opacity-100 lg:bottom-12 lg:left-8 xl:left-16">
-              <div className="flex items-end space-x-3">
-                <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg sm:h-20 sm:w-20 sm:shadow-xl md:h-24 md:w-24 lg:h-32 lg:w-32 xl:h-40 xl:w-40">
-                  <img
-                    src="/images/samosa.jpg"
-                    alt="Crispy Golden Samosa"
-                    className="h-full w-full rotate-[5deg] rounded-xl object-contain object-center"
-                  />
-                </div>
-                <div className="mb-2 hidden h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg xl:flex">
-                  <img
-                    src="/images/pol_roti.jpg"
-                    alt="Traditional Pol Roti"
-                    className="h-full w-full rotate-[-5deg] rounded-xl object-contain object-center"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Top-Right Corner Dish (Full Image Visible) */}
-            <div className="food-float food-float--three pointer-events-none absolute right-3 top-3 z-0 select-none opacity-75 sm:right-0 sm:top-10 sm:opacity-100 lg:right-8 lg:top-12 xl:right-16">
-              <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg sm:h-16 sm:w-16 sm:shadow-xl md:h-20 md:w-20 lg:h-28 lg:w-28 xl:h-36 xl:w-36">
-                <img
-                  src="/images/pol_roti.jpg"
-                  alt="Freshly Made Pol Roti"
-                  className="h-full w-full rotate-[5deg] rounded-xl object-contain object-center"
-                />
-              </div>
-            </div>
-
-            {/* Bottom-Right Corner Dish (Full Image Visible) */}
-            <div className="food-float food-float--four pointer-events-none absolute bottom-3 right-3 z-0 select-none opacity-75 sm:bottom-10 sm:right-0 sm:opacity-100 lg:bottom-12 lg:right-8 xl:right-16">
-              <div className="flex items-end space-x-3">
-                <div className="mb-2 hidden h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg xl:flex">
-                  <img
-                    src="/images/pot_biriyani.jpg"
-                    alt="Clay Pot Biriyani"
-                    className="h-full w-full rotate-[5deg] rounded-xl object-contain object-center"
-                  />
-                </div>
-                <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-1 shadow-lg sm:h-20 sm:w-20 sm:shadow-xl md:h-24 md:w-24 lg:h-32 lg:w-32 xl:h-40 xl:w-40">
-                  <img
-                    src="/images/muffins.jpg"
-                    alt="Freshly Baked Muffins"
-                    className="h-full w-full rotate-[-5deg] rounded-xl object-contain object-center"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Centered Hero Content */}
-            <div className="relative z-10 mx-auto w-full max-w-2xl text-center">
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#6e503e]/15 bg-white/70 px-3.5 py-1.5 shadow-sm backdrop-blur-sm">
-                <img
-                  src="/logo.jpg"
-                  alt="Atukorala Bakers Emblem"
-                  className="h-5 w-5 rounded-full border border-white bg-white object-contain"
-                />
-                <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#70452f] sm:text-[11px]">
-                  Kegalle Main Branch <span className="px-1 text-[#F66E24]">·</span> Est. 1926
-                </span>
-              </div>
-
-              <h1 className="mb-4 font-serif text-4xl font-semibold leading-[1.02] tracking-[-0.045em] text-[#1A1412] sm:text-5xl lg:text-7xl">
-                A little taste of <span className="text-[#C85A20]">home.</span>
-              </h1>
-              <p className="mx-auto mb-7 max-w-xl text-sm leading-relaxed text-[#65564d] sm:text-base">
-                Heritage bakes, warm meals and little treats, made fresh and delivered across Kegalle.
-              </p>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  scrollToMenu();
-                }}
-                className="mx-auto flex max-w-2xl flex-col items-stretch gap-2 rounded-2xl border border-[#e8d9cb] bg-white/95 p-2 shadow-[0_18px_55px_-24px_rgba(74,45,28,0.35)] sm:flex-row sm:items-center"
-              >
-                <div className="flex shrink-0 items-center rounded-xl border border-[#eee4da] bg-[#FBF8F3] px-3 py-2.5 sm:border-0 sm:border-r sm:border-[#eee4da] sm:bg-transparent sm:py-1.5 sm:pr-3 sm:rounded-none">
-                  <MapPin className="mr-2 h-4 w-4 shrink-0 text-[#F66E24]" />
-                  <select
-                    value={selectedZone}
-                    onChange={(e) => handleHeroZoneChange(e.target.value)}
-                    aria-label="Select Kegalle delivery zone"
-                    className="w-full cursor-pointer bg-transparent text-xs font-bold text-[#1A1412] focus:outline-none sm:w-auto"
-                  >
-                    {Object.keys(DELIVERY_FEES).map(zone => (
-                      <option key={zone} value={zone}>
-                        {zone} (Rs. {DELIVERY_FEES[zone]})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex flex-1 items-center px-3 py-1 sm:py-0">
-                  <input
-                    type="text"
-                    value={custAddress}
-                    onChange={(e) => setCustAddress(e.target.value)}
-                    placeholder="Enter your delivery address in Kegalle..."
-                    className="w-full bg-transparent py-1.5 text-sm text-[#1A1412] placeholder-[#9a8b7f] focus:outline-none"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1A1412] px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition hover:bg-[#3b2b24] active:scale-[0.98]"
-                >
-                  <span>FIND FOOD</span>
-                  <ArrowRight className="h-4 w-4 text-[#F6b883]" />
-                </button>
-              </form>
-
-              <div className="mx-auto mt-3 w-full max-w-2xl text-left">
-                <button
-                  type="button"
-                  onClick={() => setShowHeroLocationPicker(open => !open)}
-                  aria-expanded={showHeroLocationPicker}
-                  className="mx-auto flex items-center gap-1.5 rounded-full border border-[#e8d9cb] bg-white/80 px-3 py-1.5 text-[11px] font-bold text-[#70452f] shadow-sm hover:bg-white"
-                >
-                  <MapPin className="h-3.5 w-3.5 text-[#F66E24]" />
-                  {showHeroLocationPicker ? 'Close exact location picker' : 'Pick an exact delivery spot'}
-                </button>
-                {showHeroLocationPicker && !isCartOpen && (
-                  <div className="mt-3 rounded-2xl border border-[#e8d9cb] bg-white p-3 shadow-lg sm:p-4">
-                    <DeliveryLocationPicker
-                      locations={locations}
-                      locationsError={locationsError}
-                      onRetryLocations={fetchLocations}
-                      zone={selectedZone}
-                      manualZoneOverride={manualZoneOverride}
-                      onManualZoneOverrideChange={setManualZoneOverride}
-                      onZoneChange={setSelectedZone}
-                      value={selectedDestination}
-                      onChange={setSelectedDestination}
-                      streetDetails={custAddress}
-                      onStreetDetailsChange={setCustAddress}
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-[#e8d9cb] bg-white/75 px-4 py-2 shadow-sm backdrop-blur-sm">
-                <KegalleExpressBikeAnimation size={32} />
-                <span className="text-[11px] font-bold text-[#1A1412]">
-                  Kegalle Express Delivery
-                </span>
-                <span className="hidden text-[#b8a89b] sm:inline">•</span>
-                <span className="text-[11px] font-semibold text-[#65564d]">
-                  Daily 6:00 AM – 9:00 PM
-                </span>
-              </div>
-
-              <div className="mt-6 flex items-center justify-center gap-2.5 sm:hidden">
-                {[
-                  { src: '/images/rice-and-curry.jpg', alt: 'Rice And Curry' },
-                  { src: '/images/samosa.jpg', alt: 'Samosa' },
-                  { src: '/images/pol_roti.jpg', alt: 'Pol Roti' },
-                  { src: '/images/muffins.jpg', alt: 'Muffins' },
-                ].map((thumb) => (
-                  <img
-                    key={thumb.src}
-                    src={thumb.src}
-                    alt={thumb.alt}
-                    className="h-14 w-14 rounded-2xl border-2 border-white bg-white p-0.5 object-contain shadow-md"
-                  />
-                ))}
-              </div>
-            </div>
-          </section>
+          <RestaurantHero
+            onOrderNow={scrollToMenu}
+            onChat={() => setChatOpenSignal(signal => signal + 1)}
+            selectedZone={selectedZone}
+            onZoneChange={handleHeroZoneChange}
+            deliveryFees={DELIVERY_FEES}
+            address={custAddress}
+            onAddressChange={setCustAddress}
+            showLocationPicker={showHeroLocationPicker}
+            onToggleLocationPicker={() => setShowHeroLocationPicker(open => !open)}
+            isCartOpen={isCartOpen}
+            locations={locations}
+            locationsError={locationsError}
+            onRetryLocations={fetchLocations}
+            manualZoneOverride={manualZoneOverride}
+            onManualZoneOverrideChange={setManualZoneOverride}
+            selectedDestination={selectedDestination}
+            onDestinationChange={setSelectedDestination}
+          />
 
           {/* Menu Catalog & Category Filter */}
           <div id="menu-catalog" ref={menuSectionRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 scroll-mt-16">
@@ -1283,7 +1116,13 @@ export default function App() {
       )}
 
       {/* 6. MULTILINGUAL AI AGENT (HIDDEN WHILE CART DRAWER IS OPEN) */}
-      {!isCartOpen && <AIChatbot onAddToCart={addToCart} menuItems={menuItems} />}
+      {!isCartOpen && (
+        <AIChatbot
+          onAddToCart={addToCart}
+          menuItems={menuItems}
+          openSignal={chatOpenSignal}
+        />
+      )}
 
       {/* 7. FOOTER */}
       <footer className="bg-white border-t border-gray-200 mt-8 py-5 text-center text-xs text-gray-500">

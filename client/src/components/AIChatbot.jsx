@@ -12,7 +12,7 @@ import { getChatbotFallbackReply } from '../chatbotFallback';
 - - Delivery inquiries across Kegalle District (fees, zones, times)
 - - 1-Click "Add to Cart" interactive item cards directly inside chat bubbles
  */
-export default function AIChatbot({ onAddToCart, menuItems = [] }) {
+export default function AIChatbot({ onAddToCart, menuItems = [], openSignal = 0 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [language, setLanguage] = useState('auto');
   const [inputMessage, setInputMessage] = useState('');
@@ -65,6 +65,10 @@ export default function AIChatbot({ onAddToCart, menuItems = [] }) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isOpen]);
+
+  useEffect(() => {
+    if (openSignal > 0) setIsOpen(true);
+  }, [openSignal]);
 
   const handleSendMessage = async (textToSend) => {
     const text = String(textToSend ?? inputMessage).trim();
